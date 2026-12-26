@@ -52,6 +52,9 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display
 body.low #map{width:108px;height:108px}body.low #place{left:160px;right:200px;top:14px}body.low #msg{top:56px}body.low #stick{bottom:20px}body.low #ride{bottom:156px;padding:6px 14px}body.low #acts{flex-direction:row;align-items:flex-end;bottom:20px}body.low #fight{bottom:24px}
 body.low .sheet{padding:10px}body.low .sheet>div{width:min(680px,100%);padding:16px 20px}body.low .how{columns:2;column-gap:24px}body.low .how li{break-inside:avoid}body.low #intro>div{position:relative}body.low .passes{position:absolute;right:20px;top:12px;margin:0;gap:16px}body.low .passes canvas{height:44px;margin-bottom:0}body.low #intro h1{font-size:28px;margin:12px 0 26px}body.low #atlas>div{width:min(560px,100%)}body.low #atlas>div{display:flex;flex-direction:column}body.low #atlas h2{display:none}body.low #atlas .row{order:-1;position:sticky;top:-10px;z-index:1;background:var(--ink);padding:4px 0 8px}
 body.tiny #stick{width:112px;height:112px;bottom:12px}body.tiny #knob{left:28px;top:28px}body.tiny #ride{bottom:134px;min-height:38px;padding:3px 14px;font-size:16px;box-shadow:0 3px 0 #123d70}body.tiny #acts{bottom:14px}body.tiny #goal{font-size:15px;padding:4px 12px;line-height:1.25}body.tiny #goal b{font-size:18px}
+#tools{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:flex;gap:6px;background:var(--deep);padding:6px;border-radius:18px}#tools button{width:78px;height:66px;padding:4px 0;border-radius:13px;background:none;font-weight:900;font-size:13px;line-height:1.2;position:relative}#tools svg{display:block;width:46px;height:30px;margin:0 auto 2px}#tools button[aria-pressed=true]{background:var(--ink);color:var(--deep)}#tools .off{opacity:.55}#tools i{position:absolute;left:7px;top:3px;font-style:normal;font-size:12px;opacity:.7}@media(pointer:coarse){#tools i{display:none}}
+#jump{width:68px;height:68px;border-radius:50%;background:#1f5fa8;color:#fff;font-weight:900;font-size:18px;box-shadow:0 5px 0 #123d70}#jump:active{transform:translateY(4px);box-shadow:none}
+body.low #tools{left:166px;bottom:16px;transform:none;padding:4px;gap:4px}body.low #tools button{width:62px;height:56px;font-size:12px}body.low #tools svg{width:38px;height:25px}body.tiny #tools{left:142px;bottom:10px}body.tiny #tools button{width:54px;height:50px}body.tiny #acts{gap:8px;right:12px}body.tiny #gun{gap:8px}body.tiny #fire{width:76px;height:76px;font-size:18px}body.tiny #aim,body.tiny #jump{width:56px;height:56px;font-size:15px}
 </style>
 </head>
 <body>
@@ -67,21 +70,24 @@ body.tiny #stick{width:112px;height:112px;bottom:12px}body.tiny #knob{left:28px;
 <div id="cross" hidden></div>
 <button id="ride">騎車</button>
 <div id="fight" hidden><span>距離</span><i><b id="got"></b></i><span>線的張力</span><i><b id="tense"></b></i></div>
-<div id="acts"><div id="sea" hidden><button id="quit" hidden>收竿</button><button id="cast">釣魚</button></div><div id="law" hidden><button id="ticket">開單</button><button id="tow">拖吊</button></div><div id="gun"><button id="aim" aria-pressed="false">瞄準</button><button id="fire">漆彈</button></div></div>
+<div id="tools"><button id="t-baton" aria-pressed="true"><i>1</i><svg viewBox="0 0 46 30" aria-hidden="true"><path d="M5 25l9-5" stroke="#8b8f9c" stroke-width="6" stroke-linecap="round"/><path d="M15 19.500L41 5" stroke="#ff3a26" stroke-width="7" stroke-linecap="round"/></svg>指揮棒</button><button id="t-gun" aria-pressed="false"><i>2</i><svg viewBox="0 0 46 30" aria-hidden="true"><path d="M2 17h9" stroke="#3f8cff" stroke-width="6" stroke-linecap="round"/><path d="M11 12h17v7H11zM15 19h5l-2 9h-5z" fill="#8b8f9c"/><path d="M28 15h15" stroke="#ff5a36" stroke-width="4" stroke-linecap="round"/><ellipse cx="20" cy="7" rx="8" ry="5" fill="#b9d02c"/></svg><span id="t-gun-label">漆彈槍</span></button></div>
+<div id="acts"><div id="sea" hidden><button id="quit" hidden>收竿</button><button id="cast">釣魚</button></div><div id="law" hidden><button id="ticket">開單</button><button id="tow">拖吊</button></div><div id="gun" hidden><button id="aim" aria-pressed="false">瞄準</button><button id="fire">漆彈</button></div><button id="jump">跳</button></div>
 
 <div class="sheet" id="intro"><div>
   <h1>花果山大學校安模擬器</h1>
   <div class="passes"><figure><canvas id="permit" width="256" height="256"></canvas><figcaption>機車車證</figcaption></figure><figure><canvas id="staff" width="192" height="256"></canvas><figcaption>教職員停車證</figcaption></figure></div>
   <ul class="how">
     <li><b>走路和找路</b>左下搖桿走路，滑動畫面轉方向。右上小地圖的箭頭是你面對的方向，點小地圖能看全校，再點哪裡就到哪裡。</li>
-    <li><b>抓違停</b>走到車子旁邊，看停的位置和車證。違規就選<b>開單 $100</b> 或<b>拖吊</b>（汽車 $1,000、機車 $200），一台只能選一種。</li>
+    <li><b>抓違停</b>走到車子旁邊，看停的位置和車證。違規就選<b>開單 $100</b> 或<b>拖吊</b>（汽車 $1,000、機車 $300），一台只能選一種。</li>
     <li><b>機車</b>要停在格子裡，還要貼車證。<b>來賓</b>機車停車場不用貼。</li>
     <li><b>汽車</b>校內只有掛停車證的教職員能停，學生和訪客只能停<b>海堤</b>或<b>國研（來賓）</b>。紅線、人行道、沒畫格子的地方一律違規。</li>
-    <li><b>趕猴子</b>吃飯時間（8–9、11–13、17–18:30）多半在翠亨道、翠嶺道和電資大樓，晚上會爬武嶺和翠亨宿舍外牆。按「瞄準」可以打高處，小心地上的大便。</li>
+    <li><b>趕猴子</b>吃飯時間（8–9、11–13、17–18:30）多半在翠亨道、翠嶺道和電資大樓，文學院和藝術大樓靠近柴山，平常就比較多，晚上會爬武嶺和翠亨宿舍外牆。按「瞄準」可以打高處，小心地上的大便。</li>
+    <li><b>工具列</b>下方選<b>指揮棒</b>或<b>漆彈槍</b>。拿指揮棒才能開單和拖吊，拿漆彈槍才能發射。</li>
+    <li><b>山道猴子</b>晚上會有人進學校跑山。沒戴安全帽、改裝排氣管、沒有後照鏡、嚴重超速、闖紅燈的，可以用漆彈擊落。打到<b>好學生</b>，漆彈槍停用 1 分鐘，同一天再犯就加倍（2、4、8 分鐘…）。</li>
     <li><b>巡邏機車</b>按「騎車」上車，離太遠就按「叫機車」。樓梯騎不上去。</li>
     <li><b>校狗和鴿子</b>在中庭、圖資、行政大樓和兩條長廊活動。靠近校狗站一下，牠會跟你走一段。</li>
     <li><b>釣魚</b>到海堤邊按「釣魚」。浮標沉下去就拉竿，再按住捲線，線太緊就放開。</li>
-    <li><b>電腦按鍵</b>WASD 走路，E 開單，R 拖吊，Q 瞄準，F 騎車，G 釣魚，M 地圖，H 教學，空白鍵發射或捲線。</li>
+    <li><b>電腦按鍵</b>WASD 走路，空白鍵跳，1 指揮棒，2 漆彈槍，按住滑鼠拖曳轉視角，點左鍵發射，Q 瞄準，E 開單，R 拖吊，F 騎車，G 釣魚（空白鍵捲線），M 地圖，H 教學。</li>
   </ul>
   <button class="go" id="go" disabled>載入中…</button>
   <small>學生自製，非學校官方作品。地圖資料 © OpenStreetMap contributors，地形取自 Copernicus DEM（© DLR e.V. 2010–2014、© Airbus Defence and Space GmbH 2014–2018，由歐盟與 ESA 提供），樓高與紅線為示意。</small>
