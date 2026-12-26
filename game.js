@@ -1129,6 +1129,7 @@ function motor(on) { // 引擎聲
 }
 
 /* ---------- 車輛 ---------- */
+const PERMIT = {inside: 0.5, open: 0.25, stray: 0.35}; // 機車有貼車證的比例：要車證的停車格、不用證的停車場、違停的
 function park(slot, permit = true) {
   const type = slot.type, block = type === 'car' ? carShape(pick(CAR_COLORS)) : motoShape(pick(MOTO_COLORS)), root = new THREE.Group();
   root.add(block);
@@ -1147,7 +1148,7 @@ const rareCar = () => Math.random() < 0.03 && !vehicles.some(v => v.type === 'ca
 function keepViolations() { // 玩家周圍隨時維持 7 台違規車
   for (let n = vehicles.filter(v => v.why && v.state === 'parked' && dist(v.slot, pos) < 130).length; n < 7; n++) {
     const cars = rareCar(), list = slots.filter(s => (s.type === 'moto' || cars) && !s.v && !s.night && !s.rush && dist(s, pos) > (running ? 45 : 12) && dist(s, pos) < 130 && (!s.legal || !s.anyone)), red = list.filter(s => !s.legal);
-    if (!list.length) return; const s = pick(red.length && Math.random() < 0.65 ? red : list); park(s, !s.legal && Math.random() < 0.5); // 停紅線的，有證也算違規
+    if (!list.length) return; const s = pick(red.length && Math.random() < 0.65 ? red : list); park(s, !s.legal && Math.random() < PERMIT.stray); // 停紅線的，有證也算違規
   }
 }
 // 各停車場什麼時候擠爆：at(幾點) 是 0 到 1，1 就是格子全滿、旁邊也停滿
@@ -1163,10 +1164,10 @@ const unseen = s => { const d = dist(s, pos); return d > 26 || d > 4 && ((s.x - 
 function stepRush(dt, all = false) {
   for (const key in RUSH) { const r = RUSH[key]; if (!all && (r.t -= dt) > 0) continue; r.t = 0.35; const k = r.at(hour);
     const balance = (list, want, permit) => { for (let i = 0; i < (all ? list.length : 5); i++) { const n = list.reduce((a, s) => a + (s.v ? 1 : 0), 0); if (n < want) { const s = pick(list.filter(s => !s.v && (all || unseen(s)))); if (!s) return; park(s, permit(s)); } else if (!all && n > want + 3) { const s = pick(list.filter(s => s.v && s.v.state === 'parked' && !s.v.owner && s.v !== near && unseen(s))); if (!s) return; removeVehicle(s.v); } else return; } };
-    balance(r.extra, r.extra.length * k, () => Math.random() < 0.55); balance(r.slots, r.slots.length * (0.42 + k * 0.56), s => s.type === 'car' ? !s.anyone || Math.random() < 0.3 : Math.random() < (s.anyone ? 0.4 : 0.76)); }
+    balance(r.extra, r.extra.length * k, () => Math.random() < PERMIT.stray); balance(r.slots, r.slots.length * (0.42 + k * 0.56), s => s.type === 'car' ? !s.anyone || Math.random() < 0.3 : Math.random() < (s.anyone ? PERMIT.open : PERMIT.inside)); }
 }
 function nightfall() { // 天黑後 L 棟對面人行道開始有人違停，隔天早上騎走
-  for (const s of slots) if (s.night && !s.v && Math.random() < 0.7) park(s, Math.random() < 0.6);
+  for (const s of slots) if (s.night && !s.v && Math.random() < 0.7) park(s, Math.random() < PERMIT.stray);
 }
 function morning() { for (const v of [...vehicles]) if (v.slot.night && (v.state === 'parked' || v.state === 'ticketed')) removeVehicle(v); }
 function stream() { // 只把附近的車放進場景；離太遠的人挪到附近
@@ -1429,7 +1430,7 @@ function sit(s, v) { if (v.type !== 'car') gearUp(s); s.hold && (s.hold.visible 
 function rideIn(type = Math.random() < 0.25 ? 'car' : 'moto') { // 從看不到的地方騎進來找位子
   const wrong = vehicles.filter(v => v.why && v.state === 'parked' && dist(v.slot, pos) < 130).length, bad = type === 'car' ? rareCar() : Math.random() < 0.3 && wrong < 12, list = slots.filter(s => s.type === type && !s.v && s.legal === !bad && (!s.night || lateAt(hour)) && (!s.rush || RUSH[s.rush].at(hour) === 1) && dist(s, pos) > 7 && dist(s, pos) < 60 && reachable(s.x, s.z) !== null); if (!list.length) return;
   const slot = pick(list), end = nodeNear(slot); if (dist(end, slot) > 45) return; const {D, trace} = roadPath(end, type), start = pick([...D].filter(([n, d]) => d > 60 && d < 260 && dist(n, pos) > 75).map(([n]) => n)); if (!start) return;
-  const v = park(slot, slot.legal ? Math.random() < (slot.anyone ? 0.3 : type === 'car' ? 1 : 0.72) : Math.random() < 0.5), last = dist(end, slot) > 5 ? route(end, slot) : []; v.state = 'moving'; v.home = slot; v.slot = {...slot}; const s = person(); sit(s, v); s.root.visible = type !== 'car';
+  const v = park(slot, slot.legal ? Math.random() < (type === 'car' ? slot.anyone ? 0.3 : 1 : slot.anyone ? PERMIT.open : PERMIT.inside) : Math.random() < PERMIT.stray), last = dist(end, slot) > 5 ? route(end, slot) : []; v.state = 'moving'; v.home = slot; v.slot = {...slot}; const s = person(); sit(s, v); s.root.visible = type !== 'car';
   const path = [...keepRight(trace(start)), ...last.slice(1, -1)]; v.root.position.set(path[0].x, 0, path[0].z); riders.push({v, s, path, into: slot, speed: 6, face: Math.atan2(path[1 % path.length].x - path[0].x, path[1 % path.length].z - path[0].z)});
 }
 function rideOut() { // 附近的學生走去牽車
@@ -1898,7 +1899,7 @@ $('fly').onclick = () => { const p = spots[$('dest').value]; go(p.x, p.z); };
 $('shut').onclick = () => $('atlas').hidden = true;
 
 /* ---------- 開始 ---------- */
-for (const s of slots) if (s.legal && Math.random() < (s.type === 'moto' ? 0.42 : 0.4)) park(s, s.anyone ? Math.random() < 0.3 : s.type === 'car' || Math.random() < 0.76); // 合法停放的車；開放停車場裡多半是沒有證的學生和訪客
+for (const s of slots) if (s.legal && Math.random() < (s.type === 'moto' ? 0.42 : 0.4)) park(s, s.type === 'car' ? !s.anyone || Math.random() < 0.3 : Math.random() < (s.anyone ? PERMIT.open : PERMIT.inside)); // 合法停放的車；開放停車場裡多半是沒有證的學生和訪客
 stepRush(0, true);
 stream();
 for (let i = 0; i < 14; i++) addStudent();
