@@ -344,17 +344,25 @@ function bodhi({x, z, size: k}, g) { // 菩提樹：好幾股併在一起的粗�
   for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; const b = box(1.35, 0.1, 0.55, '#6d4a35', x + Math.sin(a) * 1.75, y + 0.5, z + Math.cos(a) * 1.75, g); b.rotation.y = a; box(1.2, 0.45, 0.12, '#4d3426', x + Math.sin(a) * 1.7, y + 0.23, z + Math.cos(a) * 1.7, g).rotation.y = a; box(1.05, 0.5, 0.08, '#6d4a35', x + Math.sin(a) * 1.42, y + 0.8, z + Math.cos(a) * 1.42, g).rotation.y = a; }
   MAP.walls.push({kind: 'trunk', points: [[x - 1.3, z], [x + 1.3, z]], box: [x - 1.3, z, x + 1.3, z]}, {kind: 'trunk', points: [[x, z - 1.3], [x, z + 1.3]], box: [x, z - 1.3, x, z + 1.3]});
 }
+const nearStairs = (x, z, r) => LAND.patches.some(p => { if (p.kind !== 'stairs') return false; const q = [p.a[0], p.a[1], p.b[1], p.b[0]]; return pip(q, x, z) || toLine([...q, q[0]], x, z) < r; });
+function ribbon(L, w, color, up, parent) { // 每 1 公尺、橫向每 0.8 公尺都量一次高度
+  const P = []; for (let i = 1; i < L.length; i++) { const [a, b] = L[i - 1], [c, d] = L[i], n = Math.max(1, Math.ceil(Math.hypot(c - a, d - b))); for (let k = 0; k < n; k++) P.push([a + (c - a) * k / n, b + (d - b) * k / n]); } P.push(L[L.length - 1]);
+  const m = Math.max(1, Math.ceil(w / 0.8)), at = (i, j) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, o = (j / m - 0.5) * w, x = P[i][0] - (b[1] - a[1]) / l * o, z = P[i][1] + (b[0] - a[0]) / l * o; return [x, high(x, z) + up, z]; }, p = [];
+  for (let i = 1; i < P.length; i++) for (let j = 1; j <= m; j++) { const a = at(i - 1, j - 1), b = at(i, j - 1), c = at(i, j), d = at(i - 1, j); p.push(...a, ...c, ...b, ...a, ...d, ...c); }
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); o.computeVertexNormals(); const q = mesh(o, color, 0, 0, 0, parent); q.receiveShadow = true; q.castShadow = false;
+}
 function roadside(r) { // 沿路邊一整條的東西：擋土牆、樹林、護欄、緣石……
   const P = r.line, n = P.length, nor = i => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; }, L = P.map(([x, z]) => [x, z, high(x, z), 0]);
   const solid = kind => MAP.walls.push({kind, top: r.h, points: P.map(q => [...q, 1]), box: boxOf(P)}), g = tile(...P[n >> 1]), seg = f => { for (let i = 1; i < n; i++) { const [a, b] = P[i - 1], [c, d] = P[i]; f((a + c) / 2, (b + d) / 2, Math.atan2(c - a, d - b), Math.hypot(c - a, d - b), i); } };
-  if (r.k === 'paint' || r.k === 'walk') seg((x, z, rot, l) => strip(x, z, rot, l + (r.w > 1 ? 0.5 : 0.04), r.w, r.color, r.k === 'paint' ? 0.085 : 0.075));
+  if (r.k === 'walk' && r.w > 1) ribbon(L, r.w, r.color, r.w < 2 ? 0.1 : 0.085, g);
+  else if (r.k === 'paint' || r.k === 'walk') seg((x, z, rot, l) => strip(x, z, rot, l + (r.w > 1 ? 0.5 : 0.04), r.w, r.color, r.k === 'paint' ? 0.085 : 0.075));
   else if (r.k === 'curb') { loft(L, -0.13, 0, -0.13, 0.2, '#d9a02e', g); loft(L, 0.13, 0, 0.13, 0.2, '#d9a02e', g); loft(L, -0.13, 0.2, 0.13, 0.2, '#edb53c', g); seg((x, z, rot) => { box(0.28, 0.21, 0.05, '#8f7a4a', x, high(x, z) + 0.1, z, tile(x, z)).rotation.y = rot; }); }
   else if (r.k === 'cobble') { // 牆面往山側傾斜
     const p = [], uv = []; let u = 0; const at = i => { const [a, b] = nor(i), s = r.side * r.lean; return [[L[i][0], L[i][2] - 1, L[i][1]], [L[i][0] + a * s, L[i][2] + r.h, L[i][1] + b * s]]; };
     for (let i = 1; i < n; i++) { const [a, d] = at(i - 1), [b, c] = at(i), v = u + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) / 2.6, h = (r.h + 1) / 2.6; p.push(...a, ...b, ...c, ...a, ...c, ...d); uv.push(u, 0, v, 0, v, h, u, 0, v, h, u, h); u = v; }
     const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); o.computeVertexNormals(); mesh(o, cobble(r.tint)); loft(L, r.side * r.lean, r.h, r.side * (r.lean + 0.45), r.h, '#a8a294', g); solid('cobble');
   } else if (r.k === 'forest') for (let i = 0; i < n; i++) for (let k = 0; k < r.rows; k++) { // 山坡樹林，越後面越高
-    const [a, b] = nor(i), o = r.side * (k * 2.6 + rand(-0.6, 0.8)), x = L[i][0] + a * o + rand(-0.7, 0.7), z = L[i][1] + b * o + rand(-0.7, 0.7); if (MAP.buildings.some(q => toLine(q.poly, x, z, true) < 3 || pip(q.poly, x, z)) || MAP.roads.some(d => d.drive && toLine(d.points, x, z) < d.width / 2 + 2.8)) continue;
+    const [a, b] = nor(i), o = r.side * (k * 2.6 + rand(-0.6, 0.8)), x = L[i][0] + a * o + rand(-0.7, 0.7), z = L[i][1] + b * o + rand(-0.7, 0.7); if (MAP.buildings.some(q => toLine(q.poly, x, z, true) < 3 || pip(q.poly, x, z)) || MAP.roads.some(d => d.drive && toLine(d.points, x, z) < d.width / 2 + 2.8) || nearStairs(x, z, 2.2)) continue;
     const s = rand(1.2, 1.9) * (0.85 + k * 0.2) * r.big, y = high(x, z) + r.lift + k * 0.9; blob(s, pick([...leafy, '#6a8a42', '#5b6b3a']), x, y + s * 0.35, z, 1.15); if (k && (i + k) % 4 === 0) { const h = rand(3.5, 6) * r.big; tube(0.1, 0.18, h, 5, '#6b5744', x, y + h / 2, z, tile(x, z)); for (let q = 0; q < 3; q++) blob(rand(1, 1.7) * r.big, pick(leafy), x + rand(-1.2, 1.2), y + h + rand(-0.6, 0.8), z + rand(-1.2, 1.2)); }
   } else if (r.k === 'hedge') { for (const [x, z, y] of L) for (let k = 0; k < 2; k++) blob(rand(0.8, 1.15), pick(leafy), x + rand(-0.4, 0.4), y + r.h * (k ? 0.75 : 0.3), z + rand(-0.4, 0.4)); solid('hedge'); }
   else if (r.k === 'rail') { for (const y of [0.45, 0.9]) { loft(L, -0.04, y, -0.04, y + 0.1, r.color, g); loft(L, 0.04, y, 0.04, y + 0.1, r.color, g); loft(L, -0.04, y + 0.1, 0.04, y + 0.1, r.color, g); } for (const [x, z, y] of L) box(0.12, 1.1, 0.12, r.color, x, y + 0.5, z, tile(x, z)); solid('rail'); }
@@ -363,8 +371,8 @@ function roadside(r) { // 沿路邊一整條的東西：擋土牆、樹林、護
   else if (r.k === 'posts') for (const [x, z, y] of L) { const t = tile(x, z); tube(0.05, 0.07, 0.8, 7, '#efa52c', x, y + 0.45, z, t); tube(0.12, 0.13, 0.06, 8, '#d98f22', x, y + 0.08, z, t); for (const h of [0.58, 0.74]) tube(0.064, 0.066, 0.07, 7, '#f7f4ea', x, y + h, z, t); }
   else if (r.k === 'canopy') { // 彎向馬路的鐵架，上面爬滿藤蔓
     const s = -r.side; L.forEach(([x, z, y], i) => { const [a, b] = nor(i), t = tile(x, z), q = o => [x + a * o * s, z + b * o * s]; if (i % 2 === 0) { tube(0.06, 0.07, 2.6, 6, '#c3c7c4', x, y + 1.3, z, t); for (const [o, h, w] of [[0.18, 2.85, 0.35], [0.62, 3.3, 0.95]]) { const c = q(o), m = tube(0.055, 0.055, 0.75, 6, '#c3c7c4', c[0], y + h, c[1], t); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(a * s * Math.sin(w), Math.cos(w), b * s * Math.sin(w))); } }
-      for (let k = 0; k < 9; k++) { const o = rand(-0.5, 1.9), c = q(o), e = 1 - k % 3 / 4; blob(rand(0.42, 0.7), pick(['#5d8a3f', '#6f9a48', '#7dab4e', '#4a7a3b']), c[0] - b * rand(-1, 1), y + 3.05 + Math.min(1, Math.max(0, o)) * 0.55 + rand(-0.1, 0.15), c[1] + a * rand(-1, 1), 0.5); } for (let k = 0; k < 2; k++) { const c = q(rand(-1.6, -1.1)); blob(rand(0.5, 0.9), pick(leafy), c[0] + rand(-0.8, 0.8), y + rand(1.6, 3), c[1] + rand(-0.8, 0.8), 1.3); } });
-    for (const h of [2, 2.7]) loft(L, 0, h, 0, h + 0.06, '#c3c7c4', g);
+      for (let k = 0; k < (r.bare ? 2 : 9); k++) { const o = r.bare ? rand(-0.9, -0.1) : rand(-0.5, 1.9), c = q(o), e = 1 - k % 3 / 4; blob(rand(0.42, 0.7), pick(['#5d8a3f', '#6f9a48', '#7dab4e', '#4a7a3b']), c[0] - b * rand(-1, 1), y + 3.05 + Math.min(1, Math.max(0, o)) * 0.55 + rand(-0.1, 0.15), c[1] + a * rand(-1, 1), 0.5); } for (let k = 0; k < 2; k++) { const c = q(rand(-1.6, -1.1)); blob(rand(0.5, 0.9), pick(leafy), c[0] + rand(-0.8, 0.8), y + rand(1.6, 3), c[1] + rand(-0.8, 0.8), 1.3); } });
+    for (const h of [2, 2.7]) loft(L, 0, h, 0, h + 0.06, '#c3c7c4', g); if (r.bare) for (const [o, h] of [[0.35, 3.2], [0.95, 3.52]]) loft(L, -r.side * o, h, -r.side * o, h + 0.06, '#c3c7c4', g);
   } else if (r.k === 'chevron') L.forEach(([x, z, y], i) => { if (i % 2) return; const w = nor(i), k = Math.sign(w[0] * (MAP_MID[0] - x) + w[1] * (MAP_MID[1] - z)) || 1, rot = Math.atan2(w[0] * k, w[1] * k) + 0.5, m = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.75), new THREE.MeshBasicMaterial({side: THREE.DoubleSide, map: canvasTex(64, 80, c => { c.fillStyle = '#1d1d1f'; c.fillRect(0, 0, 64, 80); c.strokeStyle = '#f5a623'; c.lineWidth = 15; c.beginPath(); c.moveTo(48, 8); c.lineTo(18, 40); c.lineTo(48, 72); c.stroke(); })})); m.position.set(x, y + 1.7, z); m.rotation.y = rot; scene.add(m); tube(0.035, 0.035, 1.4, 5, '#9aa0a0', x, y + 0.9, z, tile(x, z)); });
   else if (r.k === 'wires') { // 電線桿與電線
     let last = null; for (let i = 6; i < n; i += 15) { const [x, z, y] = L[i], [a, b] = nor(i), t = tile(x, z), ends = [-0.8, 0, 0.8].map(o => [x + a * o, y + 9.3, z + b * o]); tube(0.13, 0.2, 10, 7, '#a9a59c', x, y + 4.9, z, t); const m = box(0.1, 0.12, 1.9, '#8b8780', x, y + 9.2, z, t); m.rotation.y = Math.atan2(a, b);
@@ -484,7 +492,7 @@ for (const sc of MAP.scenes) {
     if (o.type === 'ubars') { const y = high(o.x, o.z); for (const k of [-1.1, 1.1]) tube(0.05, 0.05, 1, 7, '#f0b51f', o.x + k, y + 0.5, o.z, g); const m = tube(0.05, 0.05, 2.3, 7, '#f0b51f', o.x, y + 1, o.z, g); m.rotation.z = Math.PI / 2; MAP.walls.push({kind: 'bar', top: 1, points: [[o.x - 1.1, o.z], [o.x + 1.1, o.z]], box: [o.x - 1.1, o.z, o.x + 1.1, o.z]}); continue; }
     if (o.type === 'hlane') { // H棟前的車道：地上的字、停止線、車位旁的柏油
       const word = (t, x, z, w, h, r) => { const n = t.length; [...t].forEach((k, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({transparent: true, map: canvasTex(128, 128, c => { c.fillStyle = '#eceae2'; c.font = '900 118px "Noto Sans TC","PingFang TC",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(k, 64, 68); })})), O = new THREE.Group(), s = (i - (n - 1) / 2) * h; seat(O, x + Math.sin(r) * s, z + Math.cos(r) * s, r, 0.1); m.rotation.x = -Math.PI / 2; O.add(m); scene.add(O); }); };
-      word('翠亨道', 290.6, 70.2, 1.9, 1.7, -1.17); word('慢', 304.3, 86, 1.7, 2.2, Math.PI); strip(304.4, 79.4, 0, 0.35, 3, '#f1efe6', 0.09); strip(299.7, 92, 0, 26, 0.12, '#f1efe6', 0.088);
+      { const r = MAP.roads.find(r => r.double && r.points.some(p => Math.hypot(p[0] - 289.7, p[1] - 67.9) < 0.5)), k = r.points.findIndex(p => Math.hypot(p[0] - 289.7, p[1] - 67.9) < 0.5), at_ = r.points.reduce((o, p, i) => (o.push(i ? o[i - 1] + Math.hypot(p[0] - r.points[i - 1][0], p[1] - r.points[i - 1][1]) : 0), o), []), s0 = (r.at ??= at_)[k]; [...'翠亨道'].forEach((t, i) => { const q = along(r, s0 - 0.4 - i * 2), n = [-Math.cos(q.rot), Math.sin(q.rot)], e = n[1] > 0 ? 1 : -1; word(t, q.x + n[0] * 1.6 * e, q.z + n[1] * 1.6 * e, 1.9, 1.7, q.rot); }); { const q = along(r, s0 + 2.3), n = [-Math.cos(q.rot), Math.sin(q.rot)], e = n[1] > 0 ? 1 : -1; strip(q.x + n[0] * 1.55 * e, q.z + n[1] * 1.55 * e, q.rot, 0.35, 2.7, '#f1efe6', 0.09); } } word('慢', 304.3, 86, 1.7, 2.2, Math.PI); strip(304.4, 79.4, 0, 0.35, 3, '#f1efe6', 0.09); strip(299.7, 92, 0, 26, 0.12, '#f1efe6', 0.088);
       for (const [x, z] of [[299, 74.6], [309, 75.6]]) { const y = high(x, z); tube(0.17, 0.2, 1.1, 8, '#efa52c', x, y + 0.5, z, g); tube(0.06, 0.07, 4.6, 7, '#5a6570', x, y + 2.8, z, g); box(0.9, 0.12, 0.28, '#dfe3e4', x - 0.35, y + 5.1, z, g); }
       { const y = high(307.6, 82); tube(0.14, 0.16, 0.8, 8, '#c22a2a', 307.6, y + 0.4, 82, g); ball(0.17, '#c22a2a', 307.6, y + 0.86, 82, g); }
       for (let i = 0; i < 5; i++) { const z = 86 + i * 5, y = high(307.2, z); box(0.35, 0.75, 0.95, '#dcdad2', 307.25, y + 0.5, z, g); tube(0.27, 0.27, 0.03, 12, '#8b8d8f', 307.06, y + 0.5, z, g).rotation.z = Math.PI / 2; } continue; }
@@ -558,7 +566,10 @@ for (const r of MAP.roads) {
     if (i < r.points.length - 1 && !r.bridge && !(r.lane && i > 1)) { const m = new THREE.Mesh(new THREE.CircleGeometry(r.width / 2, 10).rotateX(-Math.PI / 2), mat(c)); m.position.set(e, y, d); drape(m); }
   }
   r.length = r.at.at(-1);
-  if (r.double) for (let s = 1.5; s < r.length - 3; s += 2) { const q = along(r, s); for (const o of [-0.13, 0.13]) strip(q.x + Math.cos(q.rot) * o, q.z - Math.sin(q.rot) * o, q.rot, 2.04, 0.1, '#e9b93f', 0.08); } // 雙黃線
+  if (r.double) { // 雙黃線：順著彎道畫，斑馬線和 H 棟路口留空
+    const cw = MAP.scenes.flatMap(s => s.props).filter(p => p.type === 'crosswalk'), cut = (x, z) => cw.some(c => { const a = rad(c.rot), dx = x - c.x, dz = z - c.z; return Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) < c.width / 2 + 0.6 && Math.abs(dx * Math.sin(a) + dz * Math.cos(a)) < 2.4; }) || Math.hypot(x - 302.6, z - 70.4) < 6.2;
+    const at = s => { let x = 0, z = 0; for (const o of [-2, -1, 0, 1, 2]) { const q = along(r, Math.min(r.length - 0.2, Math.max(0.2, s + o))); x += q.x / 5; z += q.z / 5; } return [x, z]; }; let run = []; const flush = () => { if (run.length > 1) for (const o of [-0.13, 0.13]) loft(run.map(([x, z]) => [x, z, high(x, z), 0]), o - 0.05, 0.085, o + 0.05, 0.085, '#e9b93f', tile(...run[run.length >> 1])); run = []; };
+    for (let s = 1.5; s < r.length - 2; s += 1) { const p = at(s); if (cut(...p)) { flush(); continue; } run.push(p); if (run.length > 24) { const q = run[run.length - 1]; flush(); run = [q]; } } flush(); }
 }
 const drives = MAP.roads.filter(r => r.drive && !r.bridge);
 function along(r, s) { // 道路上 s 公尺處的位置與方向，超出兩端就直線延伸
@@ -1099,9 +1110,10 @@ function park(slot, permit = true) {
   slot.v = v; vehicles.push(v); dress(type, v); return v;
 }
 function removeVehicle(v) { discard(v); vehicles.splice(vehicles.indexOf(v), 1); v.slot.v = null; v.gone = true; }
+const rareCar = () => Math.random() < 0.03 && !vehicles.some(v => v.type === 'car' && v.why); // 校內幾乎沒有違停的汽車，全校最多一台
 function keepViolations() { // 玩家周圍隨時維持 7 台違規車
   for (let n = vehicles.filter(v => v.why && v.state === 'parked' && dist(v.slot, pos) < 130).length; n < 7; n++) {
-    const list = slots.filter(s => !s.v && !s.night && dist(s, pos) > (running ? 45 : 12) && dist(s, pos) < 130 && (!s.legal || !s.anyone)), red = list.filter(s => !s.legal);
+    const cars = rareCar(), list = slots.filter(s => (s.type === 'moto' || cars) && !s.v && !s.night && dist(s, pos) > (running ? 45 : 12) && dist(s, pos) < 130 && (!s.legal || !s.anyone)), red = list.filter(s => !s.legal);
     if (!list.length) return; const s = pick(red.length && Math.random() < 0.65 ? red : list); park(s, !s.legal && Math.random() < 0.5); // 停紅線的，有證也算違規
   }
 }
@@ -1358,9 +1370,9 @@ const keepRight = L => L.map((p, i) => { const a = L[Math.max(0, i - 1)], b = L[
 const riders = []; let nextRide = 4;
 function sit(s, v) { s.hold && (s.hold.visible = false); v.root.add(s.root); s.root.position.set(0, 0, -0.32); s.root.rotation.set(0, 0, 0); [-1.4, -1.4, -1.05, -1.05].forEach((a, i) => s.parts[i].rotation.x = a); }
 function rideIn(type = Math.random() < 0.25 ? 'car' : 'moto') { // 從看不到的地方騎進來找位子
-  const wrong = vehicles.filter(v => v.why && v.state === 'parked' && dist(v.slot, pos) < 130).length, bad = Math.random() < (type === 'car' ? 0.12 : 0.3) && wrong < 12, list = slots.filter(s => s.type === type && !s.v && s.legal === !bad && (!s.night || lateAt(hour)) && dist(s, pos) > 7 && dist(s, pos) < 60 && reachable(s.x, s.z) !== null); if (!list.length) return;
+  const wrong = vehicles.filter(v => v.why && v.state === 'parked' && dist(v.slot, pos) < 130).length, bad = type === 'car' ? rareCar() : Math.random() < 0.3 && wrong < 12, list = slots.filter(s => s.type === type && !s.v && s.legal === !bad && (!s.night || lateAt(hour)) && dist(s, pos) > 7 && dist(s, pos) < 60 && reachable(s.x, s.z) !== null); if (!list.length) return;
   const slot = pick(list), end = nodeNear(slot); if (dist(end, slot) > 45) return; const {D, trace} = roadPath(end, type), start = pick([...D].filter(([n, d]) => d > 60 && d < 260 && dist(n, pos) > 75).map(([n]) => n)); if (!start) return;
-  const v = park(slot, slot.legal ? Math.random() < (slot.anyone ? 0.3 : 0.85) : Math.random() < 0.5), last = dist(end, slot) > 5 ? route(end, slot) : []; v.state = 'moving'; v.home = slot; v.slot = {...slot}; const s = person(); sit(s, v); s.root.visible = type !== 'car';
+  const v = park(slot, slot.legal ? Math.random() < (slot.anyone ? 0.3 : type === 'car' ? 1 : 0.85) : Math.random() < 0.5), last = dist(end, slot) > 5 ? route(end, slot) : []; v.state = 'moving'; v.home = slot; v.slot = {...slot}; const s = person(); sit(s, v); s.root.visible = type !== 'car';
   const path = [...keepRight(trace(start)), ...last.slice(1, -1)]; v.root.position.set(path[0].x, 0, path[0].z); riders.push({v, s, path, into: slot, speed: 6, face: Math.atan2(path[1 % path.length].x - path[0].x, path[1 % path.length].z - path[0].z)});
 }
 function rideOut() { // 附近的學生走去牽車
