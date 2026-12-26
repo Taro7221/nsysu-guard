@@ -1738,7 +1738,7 @@ addEventListener('keydown', e => {
   keys[e.code] = 1; if (e.repeat && e.code !== 'Space') return;
   if (fishing || e.code === 'KeyG' && seaAt) { if (e.code === 'Space' || e.code === 'KeyG') { e.preventDefault(); if (!e.repeat) { pull = !!fishing; hook(); } } else if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyF', 'Escape'].includes(e.code)) stopFishing('收竿'); keys[e.code] = 0; return; }
   if (e.code === 'Space') { e.preventDefault(); jump(); } if (e.code === 'Digit1' || e.code === 'Numpad1') hold('baton'); if (e.code === 'Digit2' || e.code === 'Numpad2') hold('gun');
-  if (e.code === 'KeyE' || e.code === 'KeyR') { if (tool === 'gun') say('拿著漆彈槍不能開單、拖吊'); else enforce(e.code === 'KeyE' ? 'ticket' : 'tow'); } if (e.code === 'KeyQ') aim(!aiming); if (e.code === 'KeyF') ride(!riding);
+  if (e.code === 'KeyE' || e.code === 'KeyR') { if (tool === 'gun') say('拿著漆彈槍不能開單、拖吊'); else enforce(e.code === 'KeyE' ? 'ticket' : 'tow'); } if (e.code === 'KeyQ') aim(!aiming); if (e.code === 'KeyF') ride(!riding); if (e.code === 'KeyJ') shoot();
 });
 addEventListener('keyup', e => { keys[e.code] = 0; if (e.code === 'Space' || e.code === 'KeyG') pull = false; });
 addEventListener('blur', () => { pull = false; for (const k in keys) keys[k] = 0; });
@@ -1759,7 +1759,7 @@ addEventListener('blur', () => { pull = false; for (const k in keys) keys[k] = 0
   });
   for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { if (look?.id === e.pointerId) look = null; });
   let press = null, mouse = false; addEventListener('pointerdown', e => mouse = e.pointerType === 'mouse', true); // 滑鼠：點左鍵發射，拖曳是轉視角
-  cv.addEventListener('mousedown', e => { if (e.button === 0 && mouse) press = {x: e.clientX, y: e.clientY, t: performance.now()}; });
+  cv.addEventListener('mousedown', e => { if (e.button === 0 && mouse) if (aiming) shoot(); else press = {x: e.clientX, y: e.clientY, t: performance.now()}; });
   addEventListener('mouseup', e => { if (e.button !== 0 || !press) return; if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 8 && performance.now() - press.t < 350) shoot(); press = null; });
 }
 
@@ -1904,10 +1904,12 @@ stepRush(0, true);
 stream();
 for (let i = 0; i < 14; i++) addStudent();
 overnight();
-parkBike(); $('ride').onclick = () => ride(!riding);
+// 手機上第二根手指不會觸發 click，所以改成一按下就反應，才能邊推搖桿邊按
+const tap = (id, f) => { const b = $(id); b.style.touchAction = 'none'; b.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); f(); }); b.addEventListener('click', e => { if (e.detail === 0) f(); }); }; // detail 0 是用鍵盤按的
+parkBike(); tap('ride', () => ride(!riding));
 { const c = $('cast'), up = () => pull = false; c.addEventListener('pointerdown', e => { e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch {} if (!fishing) return; pull = true; hook(); }); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('contextmenu', e => e.preventDefault()); let was = false; c.addEventListener('pointerdown', () => was = !!fishing, true); c.addEventListener('click', e => { if (e.detail === 0) { hook(); } else if (!was && !fishing) startFishing(); }); $('quit').onclick = () => stopFishing('收竿'); }
-$('fire').onclick = shoot; $('jump').onclick = jump; $('t-baton').onclick = () => hold('baton'); $('t-gun').onclick = () => hold('gun'); $('aim').onclick = () => running && aim(!aiming);
-$('ticket').onclick = () => enforce('ticket'); $('tow').onclick = () => enforce('tow');
+tap('fire', shoot); tap('jump', jump); tap('t-baton', () => hold('baton')); tap('t-gun', () => hold('gun')); tap('aim', () => running && aim(!aiming));
+tap('ticket', () => enforce('ticket')); tap('tow', () => enforce('tow'));
 $('snd').onclick = () => { sound = !sound; $('snd').setAttribute('aria-pressed', sound); };
 $('go').onclick = () => { sideways(); $('intro').hidden = true; running = true; if (audio) return; try { audio ??= new AudioContext(); audio.resume(); } catch { audio = null; } };
 $('again').onclick = newDay;
