@@ -1,0 +1,9 @@
+{
+  "name": "nsysu-guard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "西子灣校安日記：網頁版校園巡邏小遊戲（學生自製，非學校官方作品）",
+  "scripts": {
+    "start": "npx --yes http-server . -p 8080 -c-1"
+  }
+}
