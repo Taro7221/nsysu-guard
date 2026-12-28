@@ -60,7 +60,7 @@ body.low #tools{left:166px;bottom:16px;transform:none;padding:4px;gap:4px}body.l
 button{-webkit-tap-highlight-color:transparent}
 #main,#climb,#wheelbtn,#jump{padding:8px;border-radius:50%;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}#main{width:84px;height:84px;background:var(--vest);color:var(--deep);box-shadow:0 5px 0 #93a516}#main.hot{background:var(--hot);color:#fff;box-shadow:0 5px 0 #a82f17}#climb{width:68px;height:68px;background:#a8dcf5;color:var(--deep);box-shadow:0 5px 0 #6fa9c6}#wheelbtn{width:64px;height:64px;background:#7a3fb0;color:#fff;box-shadow:0 5px 0 #4d2473}#wheelbtn.near{outline:4px solid var(--vest)}#main:active,#climb:active{transform:translateY(4px);box-shadow:none}
 body.tiny #main{width:72px;height:72px}body.tiny #climb{width:58px;height:58px;padding:7px}body.tiny #wheelbtn{width:56px;height:56px;padding:7px}
-#wheel{position:fixed;right:104px;bottom:44px;width:210px;height:210px;border-radius:50%;background:#3b1f2be6;border:3px solid #fff6e699;z-index:2;pointer-events:none}#wheel i{display:block}#wheel b[data-label]::after,#main::after{content:attr(data-label);position:absolute;left:50%;bottom:-3px;transform:translateX(-50%);white-space:nowrap;padding:1px 7px;border-radius:9px;background:var(--deep);color:var(--ink);font-size:12px;line-height:16px;font-weight:900}#main{position:relative}#wheel b{position:absolute;width:66px;height:66px;padding:5px 9px 13px;border-radius:50%;color:var(--ink)}#wheel b.on{background:var(--vest);color:var(--deep)}#w-roar{left:71px;top:4px}#w-grin{right:4px;top:71px}#w-rock{left:71px;bottom:4px}#w-hit{left:4px;top:71px}#w-name{position:absolute;inset:0;display:grid;place-items:center;font-weight:900;font-size:17px}
+#wheel{position:fixed;right:104px;bottom:36px;width:236px;height:236px;border-radius:50%;background:#3b1f2be6;border:3px solid #fff6e699;z-index:2;pointer-events:none}#wheel i{display:block}#wheel b[data-label]::after,#main::after{content:attr(data-label);position:absolute;left:50%;bottom:-3px;transform:translateX(-50%);white-space:nowrap;padding:1px 7px;border-radius:9px;background:var(--deep);color:var(--ink);font-size:12px;line-height:16px;font-weight:900}#main{position:relative}#wheel b{position:absolute;width:66px;height:66px;padding:5px 9px 13px;border-radius:50%;color:var(--ink)}#wheel b.on{background:var(--vest);color:var(--deep)}#wheel b.no{opacity:.4}#w-roar{left:82px;top:2px}#w-pee{left:82px;bottom:2px}#w-grin{right:13px;top:42px}#w-rock{right:13px;bottom:42px}#w-hit{left:13px;top:42px}#w-poop{left:13px;bottom:42px}#egg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;padding:14px 28px;border-radius:18px;background:var(--hot);color:#fff;text-align:center;box-shadow:0 6px 0 #a82f17;pointer-events:none}#egg b{display:block;font-size:26px;white-space:nowrap}#egg[hidden]{display:none}#w-name{position:absolute;inset:0;display:grid;place-items:center;font-weight:900;font-size:17px}
 #hud button[data-icon],#back{width:44px;height:44px;padding:10px!important}#snd[aria-pressed=false]{opacity:.45}.key{display:inline-block;width:38px;height:38px;padding:4px;margin:0 3px 0 0;border-radius:50%;background:#7a3fb0;color:var(--ink);vertical-align:middle}
 #tug{position:relative;border-radius:50%;background:conic-gradient(var(--hot) calc(var(--left,1)*360deg),#fff6e633 0);display:grid;place-items:center;touch-action:none}#tug::before{content:"";position:absolute;inset:6px;border-radius:50%;background:conic-gradient(var(--vest) calc(var(--got,0)*360deg),#3b1f2b 0)}#tug span{position:relative;display:grid;place-items:center;width:58%;height:58%;border-radius:50%;background:var(--ink);color:var(--deep);font-weight:900;font-size:18px;pointer-events:none}
 #updown{display:flex;flex-direction:column;gap:4px}#updown button{width:64px;height:50px;padding:8px 10px;border-radius:0;background:none;box-shadow:none;filter:drop-shadow(0 3px 0 #93a516)}#updown button::before{content:"";display:block;width:100%;height:100%;background:var(--vest);clip-path:polygon(50% 0,100% 100%,0 100%)}#updown #down::before{clip-path:polygon(0 0,100% 0,50% 100%)}#updown button:active{filter:none}#updown .off{opacity:.4}
@@ -71,7 +71,7 @@ body.low #hint{bottom:auto;top:102px}#hint{position:fixed;left:50%;bottom:220px;
 <body>
 <canvas id="c" aria-label="3D 校園"></canvas>
 <div id="hud">
-  <div id="goal"><span id="power">體力 <b id="hp">70</b></span><i><b id="bar"></b></i>吃了 <b id="ate">0</b> 份<br><span id="clock"></span></div>
+  <div id="goal"><span id="power">體力 <b id="hp">70</b></span><i><b id="bar"></b></i><span id="stage">小猴子</span>　吃了 <b id="ate">0</b> 份<br><span id="clock"></span></div>
   <button id="help" data-icon="help" aria-label="教學"></button><button id="snd" data-icon="sound" aria-label="聲音" aria-pressed="true"></button><a id="back" data-icon="swap" aria-label="換角色" href="index.html"></a>
   <button id="map" aria-label="小地圖，點一下打開校園地圖"><canvas id="mini"></canvas></button>
 </div>
@@ -79,7 +79,8 @@ body.low #hint{bottom:auto;top:102px}#hint{position:fixed;left:50%;bottom:220px;
 <div id="msg" role="status"></div>
 <div id="stick" aria-hidden="true"><div id="knob"></div></div>
 <div id="hint" role="status"></div>
-<div id="wheel" hidden aria-hidden="true"><b id="w-roar" data-label="吼叫"><i data-icon="roar"></i></b><b id="w-grin" data-label="齜牙"><i data-icon="grin"></i></b><b id="w-rock" data-label="丟石頭"><i data-icon="rock"></i></b><b id="w-hit" data-label="攻擊"><i data-icon="hit"></i></b><span id="w-name">取消</span></div>
+<div id="egg" role="status" hidden><small></small><b>發現彩蛋：魔關羽</b></div>
+<div id="wheel" hidden aria-hidden="true"><b id="w-roar" data-label="吼叫"><i data-icon="roar"></i></b><b id="w-grin" data-label="齜牙"><i data-icon="grin"></i></b><b id="w-rock" data-label="丟石頭"><i data-icon="rock"></i></b><b id="w-hit" data-label="攻擊"><i data-icon="hit"></i></b><b id="w-poop" data-label="大便"><i data-icon="poop"></i></b><b id="w-pee" data-label="尿尿"><i data-icon="pee"></i></b><span id="w-name">取消</span></div>
 <div id="acts"><div id="near"><div id="tug" hidden><span>連點</span></div><button id="main" hidden></button><button id="climb" hidden></button><div id="updown" hidden><button id="up" aria-label="往上爬"></button><button id="down" aria-label="往下爬"></button></div></div><div id="side"><button id="wheelbtn" data-icon="hit" aria-label="動作：按住滑動選擇"></button><button id="jump" data-icon="jump" aria-label="跳"></button></div></div>
 
 <div class="sheet" id="intro"><div>
@@ -96,10 +97,14 @@ body.low #hint{bottom:auto;top:102px}#hint{position:fixed;left:50%;bottom:220px;
     <li><b><i class="key" data-icon="trunk"></i>機車</b>有些機車掛著吃的喝的，靠近就能拿。坐墊翹起來的是車廂沒鎖好，可以翻，裡面不一定有食物。</li>
     <li><b><i class="key" data-icon="hit"></i>動作輪盤</b>按住紫色按鈕，滑到想要的動作再放開。之後點一下就是重複同一個動作。</li>
     <li><b>攻擊</b>靠近人連點是抓、咬、爬到身上，靠近騎車的人是衝撞。旁邊有對象時按鈕會有亮框。攻擊會多扣體力，對方可能還手。</li>
+    <li><b>長大</b>吃越多份就越胖、越大隻、越壯，被打比較不痛，搶東西也更容易。昏倒重來會變回小猴子。</li>
+    <li><b><i class="key" data-icon="poop"></i>大便、<i class="key" data-icon="pee"></i>尿尿</b>都在動作輪盤裡，吃夠了才可以。追你的人踩到會滑倒。</li>
+    <li><b><i class="key" data-icon="near"></i>其他猴子</b>可以攻擊牠們，牠可能逃走，也可能生氣打你，還會叫朋友。長成成年猴子後，可以從背後靠近牠，牠會讓你待著、走開或生氣，你隨時可以走開。</li>
+    <li><b>彩蛋</b>校園裡藏著彩蛋，找到了會告訴你。</li>
     <li><b>其他動作</b><i class="key" data-icon="rock"></i>丟石頭（自動瞄準前方的人）、<i class="key" data-icon="roar"></i>吼叫（嚇跑附近的人）、<i class="key" data-icon="grin"></i>齜牙（嚇前面的人，也可能惹火他）。</li>
     <li><b>校安</b>巡邏的只管違停，你攻擊他才會追你。午餐和晚餐有時會聚集一大群猴子，超過 15 隻就會有一位校安拿漆彈槍來趕，別站著不動。</li>
     <li><b>一天</b>早上 6 點到凌晨 2 點，時間到會睡著，隔天體力重置到 70。</li>
-    <li><b>電腦按鍵</b>WASD 走路，空白鍵跳，E 偷或搶（搶的時候連按），F 往上爬，C 往下爬，X 攻擊，B 拿或翻，Q 丟石頭，T 吼叫，V 齜牙，G 拆開和吃，拖曳滑鼠轉視角，M 地圖，H 教學。</li>
+    <li><b>電腦按鍵</b>WASD 走路，空白鍵跳，E 偷或搶（搶的時候連按），F 往上爬，C 往下爬，X 攻擊，B 拿或翻，Q 丟石頭，T 吼叫，V 齜牙，G 拆開和吃，Z 大便，R 尿尿，N 靠近猴子，拖曳滑鼠轉視角，M 地圖，H 教學。</li>
   </ul>
   <button class="go" id="go" disabled>載入中…</button>
   <small>學生自製，非學校官方作品。地圖資料 © OpenStreetMap contributors，地形取自 Copernicus DEM（© DLR e.V. 2010–2014、© Airbus Defence and Space GmbH 2014–2018，由歐盟與 ESA 提供），樓高與紅線為示意。</small>
