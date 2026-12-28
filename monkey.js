@@ -1593,16 +1593,20 @@ const HAUNT = { // 教學區、吃飯的地方、宿舍
   teach: [[-400, -649], [-300, -640], [-302, -300], [-219, -100], [-234, -223], [54, 204], [104, 229], [135, 205], [108, 155], [159, 225], [191, 100], [215, 98], [215, 160], [215, 200], [222, 240], [259, 128]],
   food: [[23, 14], [-2, 20], [27, 52], [-85, -129]],
   dorm: [[-75, -95], [-112, -270], [-118, -187], [-54, -199], [345, -34], [354, 44], [315, 10], [317, 72], [360, 38]]};
-const DAILY = [ // [到幾點, 附近最多幾個學生, 教學區, 吃飯的地方, 宿舍]；26 是凌晨 2 點
-  [7.5, 0, 0, 0, 0], [8.2, 9, 0.6, 0.5, 1], [11, 15, 1, 0.15, 0.15], [13, 16, 0.25, 1, 0.8], [17, 15, 1, 0.15, 0.15], [18.5, 16, 0.2, 1, 0.8], [22.5, 9, 0.2, 0.6, 1], [24, 5, 0, 0.3, 1], [27, 2, 0, 0, 1]];
-const now_ = () => DAILY.find(d => hour < d[0]) ?? DAILY.at(-1);
+const DAILY = [ // [幾點, 附近最多幾個學生, 教學區, 吃飯的地方, 宿舍]，中間的時間慢慢變化；26 是凌晨 2 點
+  [7.5, 0, 0.1, 0.2, 1], [8.2, 9, 0.6, 0.3, 1], [9, 18, 1, 0.2, 1], [10, 15, 1, 0.15, 0.15], [11.3, 15, 0.9, 0.4, 0.3], [11.8, 16, 0.3, 1, 0.8], [12.6, 16, 0.25, 1, 0.9], [13.1, 17, 0.9, 0.3, 0.9], [13.8, 15, 1, 0.15, 0.15], [15.8, 15, 1, 0.15, 0.15],
+  [16.3, 17, 0.7, 0.5, 0.8], [17, 16, 0.35, 1, 0.9], [18, 15, 0, 1, 0.9], [18.7, 14, 0, 1, 0.9], [19.5, 9, 0, 0.6, 1], [22.5, 7, 0, 0.4, 1], [24, 4, 0, 0.2, 1], [26, 2, 0, 0, 1]];
+function now_() { if (hour < DAILY[0][0]) return [hour, 0, 0, 0, 0]; const i = DAILY.findIndex(d => hour < d[0]); if (i < 1) return DAILY.at(-1); const a = DAILY[i - 1], b = DAILY[i], k = (hour - a[0]) / (b[0] - a[0]); return a.map((v, j) => v + (b[j] - v) * k); }
+const nearest = (list, q) => Math.min(...list.map(([a, b]) => Math.hypot(a - q.x, b - q.z)));
+const bound = () => hour >= 7.5 && hour < 9.4 || hour >= 12.7 && hour < 13.7 ? HAUNT.teach : hour >= 16 && hour < 18.7 ? [...HAUNT.food, ...HAUNT.dorm] : null; // 這時候大家往哪裡走：上課、下課
 function lure(x, z, reach) { // 這個時間，這裡有多吸引學生，0 到 1
   const d = now_(); let best = 0; [HAUNT.teach, HAUNT.food, HAUNT.dorm].forEach((list, i) => { const w = d[i + 2]; if (w > best) for (const [a, b] of list) best = Math.max(best, w * Math.min(1, Math.max(0, 1.4 - Math.hypot(a - x, b - z) / reach))); }); return best;
 }
 function outing(near, a, b) { // 學生要去的地方：多半往這個時間該去的地方走
-  let sum = 0, got = null; for (let i = 0; i < 9; i++) { const q = randomSpot(near, a, b), w = 0.004 + lure(q.x, q.z, 45) ** 2; sum += w; if (Math.random() < w / sum) got = q; } return got;
+  const to = bound(), d0 = to && nearest(to, near); let sum = 0, got = null; for (let i = 0; i < 9; i++) { const q = randomSpot(near, a, b), w = ((empty(q) ? 1e-5 : 0.004) + lure(q.x, q.z, 45) ** 2) * (to ? Math.exp((d0 - nearest(to, q)) / 25) : 1); sum += w; if (Math.random() < w / sum) got = q; } return got;
 }
-const crowdSize = () => { const d = now_(); return d[1] ? Math.round(d[1] * Math.max(0.12, lure(pos.x, pos.z, 90))) : 0; };
+const empty = q => now_()[2] < 0.03 && nearest(HAUNT.teach, q) < 90 && lure(q.x, q.z, 45) < 0.1; // 傍晚 6 點後的教學區
+const crowdSize = () => { const d = now_(); return d[1] >= 0.5 && !empty(pos) ? Math.round(d[1] * Math.max(0.12, lure(pos.x, pos.z, 90))) : 0; };
 const teachers = () => hour >= 8 && hour < 17.5 ? Math.round(3 * lure(pos.x, pos.z, 90)) : 0;
 const idle = s => !s.tug && !s.ridden && !s.hunted && !s.bike && !(s.mad > 0) && !(s.fallen > 0) && !monkeys.some(m => m.victim === s && m.item);
 function retire(s) { if (s.bike) { if (s.bike.owner === s) s.bike.owner = null; s.bike = null; } s.hunted = false; for (const m of monkeys) if (m.chase === s) { m.chase = null; m.dest = perch(m); } scene.remove(s.root); students.splice(students.indexOf(s), 1); }
@@ -1615,6 +1619,7 @@ function stepCampus(dt, all) { // 人數不夠就從看不到的地方走出來�
   for (const prof of [false, true]) {
     const mine = students.filter(s => !!s.prof === prof), want = prof ? teachers() : crowdSize(); let gap = want - mine.length;
     if (gap < -1 || gap < 0 && !want) { const s = mine.filter(s => idle(s) && dist(s.root.position, pos) > 22 && unseen(s.root.position)).sort((a, b) => dist(b.root.position, pos) - dist(a.root.position, pos))[0]; if (s) retire(s); }
+    if (empty(pos)) for (const s of mine) if (idle(s) && !s.path.length) { s.rest = 0; let best = null; for (let k = 0; k < 6; k++) { const q = randomSpot(s.root.position, 35, 80); if (!best || dist(q, pos) > dist(best, pos)) best = q; } s.path = route(s.root.position, best); } // 放學了，還在這裡的人往外走
     for (let i = all ? gap : Math.min(gap, 2); i > 0; i--) { let q = null; for (let k = 0; k < 6 && !q; k++) { const p = outing(pos, all ? 14 : 34, 95); if (all || unseen(p)) q = p; } if (q) walker(prof ? teacher() : person(), q); }
   }
 }
@@ -2118,7 +2123,7 @@ function step(dt) {
   if (running) {
     const before = hour; hour += dt / MAP.time.secondsPerHour; power -= dt / MAP.time.secondsPerHour * 100 / RULE.starve;
     if (before < MAP.time.clean && hour >= MAP.time.clean) cleaningTime();
-    if (before < 7.5 && hour >= 7.5) say('學生開始出門上課了');
+    if (before < 7.5 && hour >= 7.5) say('學生開始出門上課了'); if (before < 16 && hour >= 16) say('下課了，學生往學餐、全家和宿舍走');
     if (before < MAP.time.night && hour >= MAP.time.night) nightfall();
     if (power < RULE.low && !warned) { warned = true; say('肚子好餓，快找東西吃'); } else if (power > RULE.low + 10) warned = false;
   }
