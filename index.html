@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<title>花果山大學校安模擬器</title>
+<title>花果山大學模擬器</title>
 <meta name="description" content="花果山大學校安模擬器：在校園裡巡邏、抓違停、趕猴子、釣魚的網頁小遊戲。學生自製，非學校官方作品。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;900&display=swap">
@@ -74,7 +74,7 @@ body.low #tools{left:166px;bottom:16px;transform:none;padding:4px;gap:4px}body.l
 <div id="acts"><div id="sea" hidden><button id="quit" hidden>收竿</button><button id="cast">釣魚</button></div><div id="law" hidden><button id="ticket">開單</button><button id="tow">拖吊</button></div><div id="gun" hidden><button id="aim" aria-pressed="false">瞄準</button><button id="fire">漆彈</button></div><button id="jump">跳</button></div>
 
 <div class="sheet" id="intro"><div>
-  <h1>花果山大學校安模擬器</h1>
+  <h1>花果山大學模擬器</h1>
   <div class="passes"><figure><canvas id="permit" width="256" height="256"></canvas><figcaption>機車車證</figcaption></figure><figure><canvas id="staff" width="192" height="256"></canvas><figcaption>教職員停車證</figcaption></figure></div>
   <ul class="how">
     <li><b>走路和找路</b>左下搖桿走路，滑動畫面轉方向。右上小地圖的箭頭是你面對的方向，點小地圖能看全校，再點哪裡就到哪裡。</li>
@@ -103,6 +103,40 @@ body.low #tools{left:166px;bottom:16px;transform:none;padding:4px;gap:4px}body.l
   <small>點地圖也能直接過去，地圖資料 <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></small>
 </div></div>
 
+<!-- 角色選擇：開始 -->
+<style>
+#role{background:var(--deep)}
+#role .roles{display:flex;gap:12px}
+#role .roles button{flex:1;border-radius:16px;padding:16px 8px;font-weight:900;font-size:22px;line-height:1.3;color:#fff;background:var(--hot)}
+#role .roles span{display:block;font-size:44px;line-height:1.2}
+#role .roles em{display:block;font-style:normal;font-weight:500;font-size:14px}
+#role #role-monkey{background:#8b7d80}
+#role #role-msg{min-height:1.5em;margin:12px 0 0;text-align:center;font-weight:900;color:#b8331a}
+</style>
+<div class="sheet" id="role"><div>
+  <h2>選擇你的角色</h2>
+  <div class="roles">
+    <button id="role-guard"><span aria-hidden="true">👮</span>校安<em>巡邏校園</em></button>
+    <button id="role-monkey"><span aria-hidden="true">🐒</span>猴子<em>🔒 功能開發中</em></button>
+  </div>
+  <p id="role-msg" role="status"></p>
+</div></div>
+<script>
+{
+  const role = document.getElementById('role'), phone = matchMedia('(pointer: coarse)').matches;
+  // 手機直拿時，一打開就先把畫面轉成橫的（和 game.js 的 resize 做法相同，遊戲載入後由它接手）
+  if (phone && innerHeight > innerWidth) {
+    document.body.classList.add('turned');
+    Object.assign(document.body.style, {width: innerHeight + 'px', height: innerWidth + 'px', transform: `translateX(${innerWidth}px) rotate(90deg)`});
+  }
+  // 瀏覽器規定要玩家點過畫面才能鎖定方向，所以在按下角色時進全螢幕並鎖成橫向
+  const lock = () => { if (phone && !document.fullscreenElement) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); };
+  document.getElementById('role-guard').onclick = () => { lock(); role.hidden = true; };
+  document.getElementById('role-monkey').onclick = () => { lock(); document.getElementById('role-msg').textContent = '猴子功能正在開發中，敬請期待！'; };
+}
+</script>
+<!-- 角色選擇：結束 -->
+  
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module" src="game.js"></script>
 </body>
