@@ -2286,11 +2286,15 @@ overnight();
 const tap = (id, f) => { const b = $(id); b.style.touchAction = 'none'; b.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); f(); }); b.addEventListener('click', e => { if (e.detail === 0) f(); }); }; // detail 0 是用鍵盤按的
 showBadges(); tap('jump', jump); tap('climb', up); tap('up', up); tap('down', down); tap('main', () => main?.run());
 addEventListener('pointerdown', e => { if (tug && !e.target.closest?.('#hud,#stick,#jump,.sheet')) { e.preventDefault(); yank(); } }, true); // 拉扯時點右邊任何地方都算
+// 換角色前先問一次，避免誤觸
+$('back').onclick = e => { e.preventDefault(); $('leave').hidden = false; for (const k in keys) keys[k] = 0; $('stay').focus(); };
+$('stay').onclick = () => { $('leave').hidden = true; $('back').focus(); }; $('swap').onclick = () => { location.href = $('back').href; };
+addEventListener('keydown', e => { if ($('leave').hidden || e.key === 'Tab' || (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('#leave')) return; e.stopImmediatePropagation(); if (e.key === 'Escape') $('stay').click(); }, true);
 $('snd').onclick = () => { sound = !sound; $('snd').setAttribute('aria-pressed', sound); };
 $('go').onclick = () => { sideways(); $('intro').hidden = true; running = true; if (audio) return; try { audio ??= new AudioContext(); audio.resume(); } catch { audio = null; } };
 hud(); $('go').disabled = false; $('go').textContent = '下山找吃的';
 let last = performance.now();
-renderer.setAnimationLoop(t => { const dt = Math.max(0, Math.min(0.05, (t - last) / 1000)); last = t; if ($('atlas').hidden && ($('intro').hidden || !running)) step(dt); view(); if (running) drawMini(); });
+renderer.setAnimationLoop(t => { const dt = Math.max(0, Math.min(0.05, (t - last) / 1000)); last = t; if ($('atlas').hidden && $('leave').hidden && ($('intro').hidden || !running)) step(dt); view(); if (running) drawMini(); });
 
 for (const id of [...MAP.buildings.map(b => b.id), ...Object.keys(kinds)]) if (target(id).model) // map.json 裡填了 model 的
   loader.loadAsync(target(id).model).then(g => setModel(id, g)).catch(e => { console.warn(e); say(`${target(id).name} 的模型載入失敗`); });
