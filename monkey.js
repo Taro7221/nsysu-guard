@@ -38,7 +38,9 @@ for (const r of MAP.roads) if (r.kind === 'steps') { // 樓梯有自己的高度
   let h = Array.from({length: n + 1}, (_, i) => { const q = at(L * i / n); return patchAt(...q) ?? land(...q); }); const a = h[0], b = h[n]; for (let k = 0; k < 40; k++) h = h.map((v, i) => i === 0 ? a : i === n ? b : (h[i - 1] + v * 2 + h[i + 1]) / 4); r.prof = h;
 }
 function stepAt(x, z) { let best = null; for (const r of MAP.roads) { if (!r.prof || x < r.box[0] || x > r.box[2] || z < r.box[1] || z > r.box[3]) continue; for (let i = 1; i < r.points.length; i++) { const [a, b] = r.points[i - 1], [c, d] = r.points[i], u = c - a, v = d - b, L2 = u * u + v * v || 1, t = ((x - a) * u + (z - b) * v) / L2; if (t < -0.02 || t > 1.02) { if (!(i > 1 && t < 0 || i < r.points.length - 1 && t > 1)) continue; } const k = Math.max(0, Math.min(1, t)), D = Math.hypot(a + u * k - x, b + v * k - z); if (D > r.width / 2 || best && D >= best.D) continue; const s = (r.sat[i - 1] + k * Math.sqrt(L2)) / r.sat.at(-1) * r.n, j = Math.min(r.n - 1, s | 0); best = {D, y: r.prof[j] + (r.prof[j + 1] - r.prof[j]) * (s - j)}; } } return best && best.y; }
-const high = (x, z) => patchAt(x, z) ?? stepAt(x, z) ?? land(x, z);
+const BEDS = []; // 填了土的花台：牆裡面的地面是土的高度，山坡比較高的地方照山坡
+const bedAt = (x, z) => BEDS.find(b => x > b.box[0] && x < b.box[2] && z > b.box[1] && z < b.box[3] && pip(b.poly, x, z));
+const high = (x, z) => { const y = patchAt(x, z) ?? stepAt(x, z); if (y !== null) return y; const b = bedAt(x, z), l = land(x, z); return b && b.y > l ? b.y : l; };
 function land(x, z) {
   const low = terrace(x, z); if (low !== null) return low; return slope(x, z);
 }
@@ -475,7 +477,12 @@ for (const sc of MAP.scenes) {
     const top = Math.max(...p.line.map(q => high(...q))) * 0.4 + Math.min(...p.line.map(q => high(...q))) * 0.6 + p.height, dense = []; p.line.forEach((q, i) => { const n = p.line[i + 1]; if (!n) return dense.push(q); for (let k = 0; k < 4; k++) dense.push([q[0] + (n[0] - q[0]) * k / 4, q[1] + (n[1] - q[1]) * k / 4]); });
     const flat = !p.follow && (!p.hedge || p.line.length > 2), L = dense.map(([x, z]) => { const y = high(x, z); return [x, z, y, flat ? Math.max(0.5, top - y) : p.height]; }); loft(L, -0.18, -1.5, -0.18, 'top', BRICK, g); loft(L, 0.18, -1.5, 0.18, 'top', BRICK, g); loft(L, -0.24, 'top', 0.24, 'top', CAP, g);
     MAP.walls.push({kind: 'brick', points: p.line.map(q => [...q, 1]), box: boxOf(p.line)});
-    if (p.soil) plate(p.soil, '#6d7f43', top - 0.25, g);
+    if (p.soil) { // 牆只圍了外側，從牆頭沿著樓梯補一道，到樓梯和土一樣高為止
+      const Y = top - 0.25, a = p.line[0], b = p.soil.at(-1), side = []; plate(p.soil, '#8fae62', Y, g);
+      for (let i = 0; i <= 60; i++) { const t = i / 60, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, y = Math.min(high(x, z), high(x + 0.5, z)); side.push([x, z, y, Math.max(0.1, top - y)]); if (y > Y - 0.1) break; }
+      loft(side, -0.18, -1.5, -0.18, 'top', BRICK, g); loft(side, 0.18, -1.5, 0.18, 'top', BRICK, g); loft(side, -0.24, 'top', 0.24, 'top', CAP, g); MAP.walls.push({kind: 'brick', points: side.map(q => [q[0], q[1], 1]), box: boxOf(side)});
+      BEDS.push({poly: p.soil, box: boxOf(p.soil), y: Y});
+    }
     if (p.hedge) for (const [x, z, y, h] of L) for (let k = 0; k < 2; k++) ball(rand(0.35, 0.6), pick([...leafy, '#7f9a4a']), x + rand(-0.2, 0.9) * (x > 30 ? 1 : 0.5), y + h + 0.12, z + rand(-0.5, 0.5), g);
     if (p.soil) { sc.soil = top - 0.25; for (const [x, z] of dense) for (let k = 0; k < 2; k++) ball(rand(0.4, 0.7), pick(leafy), x + rand(0.4, 1.3), top + 0.1, z - rand(0.3, 1.2), g); }
   }
@@ -1072,14 +1079,14 @@ const vehicles = [], monkeys = [], students = [], cleaners = [], mess = [], jobs
 /* ==================== 玩家猴子 ==================== */
 const FUR = '#b07a45', SKIN = '#f0a890', KID = 0.8; // KID：小猴子的大小
 const me = (() => { // 和其他猴子同一個造型，毛色淺一點，四肢會動
-  const root = new THREE.Group(), body = new THREE.Group(), parts = []; root.rotation.order = 'YXZ'; root.scale.setScalar(KID); root.add(body); scene.add(root);
-  ball(0.36, FUR, 0, 0.55, -0.1, body).scale.set(0.9, 0.95, 1.25); ball(0.25, FUR, 0, 0.96, 0.34, body); ball(0.17, SKIN, 0, 0.94, 0.48, body).scale.z = 0.7;
+  const root = new THREE.Group(), body = new THREE.Group(), belly = new THREE.Group(), parts = []; root.rotation.order = 'YXZ'; root.scale.setScalar(KID); root.add(body); scene.add(root);
+  belly.position.set(0, 0.55, -0.1); ball(0.36, FUR, 0, 0, 0, belly).scale.set(0.9, 0.95, 1.25); bake(belly); ball(0.25, FUR, 0, 0.96, 0.34, body); ball(0.17, SKIN, 0, 0.94, 0.48, body).scale.z = 0.7;
   for (const x of [-0.24, 0.24]) ball(0.08, SKIN, x, 1.03, 0.32, body);
   for (const x of [-0.08, 0.08]) ball(0.035, '#1d1318', x, 0.99, 0.61, body);
-  mesh(new THREE.TorusGeometry(0.3, 0.05, 5, 10, 3.6), '#8a5c32', 0, 0.8, -0.62, body).rotation.y = Math.PI / 2; bake(body);
+  mesh(new THREE.TorusGeometry(0.3, 0.05, 5, 10, 3.6), '#8a5c32', 0, 0.8, -0.62, body).rotation.y = Math.PI / 2; bake(body); body.add(belly);
   for (const [x, z] of [[-0.2, -0.35], [0.2, -0.35], [-0.2, 0.22], [0.2, 0.22]]) { const p = limb(root, x, 0.42, '#8a5c32', 0.13, 0.42); p.position.z = z; parts.push(p); }
   const tongue = box(0.09, 0.15, 0.03, '#e8465a', 0, 0.8, 0.63, root); tongue.visible = false;
-  const teeth = teethShape(); teeth.visible = false; root.add(teeth); return {root, body, parts, tongue, teeth, walk: 0};
+  const teeth = teethShape(); teeth.visible = false; root.add(teeth); return {root, body, belly, parts, tongue, teeth, walk: 0};
 })(), pos = me.root.position;
 
 const RULE = {start: 70, low: 25, starve: 10, hit: 12, open: 26, wake: 6}; // 起床體力、提醒線、幾小時不吃會歸零、被打扣多少、幾點睡著（26 是凌晨 2 點）、幾點起床
@@ -1107,7 +1114,8 @@ function floorAt(x, z, y) { // 腳下的高度：地面、橋面、車頂、矮�
 function shut(x, z) { // 圍牆和車子只要跳得夠高就過得去，山坡可以自由走
   const y = pos.y, d = deckAt(x, z); if (ground(x, z, y) - y > 0.9) return true;
   if (d !== null && y > d - 1.5) return deckAt(x, z, 0.7) === null && d - high(x, z) > 0.8;
-  if (offCampus(x, z) || solidAt(x, z, 0.35, y)) return true; if (y > high(x, z) + 4) return false; const v = vehicleAt(x, z); if (v && y < topOf(v) - 0.35) return true;
+  if (offCampus(x, z) || solidAt(x, z, 0.35, y)) return true; if (y > high(x, z) + 4) return false; if (BEDS.some(b => y > b.y - 0.35 && x > b.box[0] - 0.6 && x < b.box[2] + 0.6 && z > b.box[1] && z < b.box[3] + 0.6)) return false; // 從花台上可以翻過矮牆跳下去
+  const v = vehicleAt(x, z); if (v && y < topOf(v) - 0.35) return true;
   if (!onWall(x, z, 0.38)) return false; const w = wallTop(x, z); return !w || y < high(x, z) + w - 0.35;
 }
 function slide(dx, dz) { const stuck = shut(pos.x, pos.z); if (stuck || !shut(pos.x + dx, pos.z)) pos.x += dx; if (stuck || !shut(pos.x, pos.z + dz)) pos.z += dz; }
@@ -1138,6 +1146,7 @@ function wallNear() { // 最近的牆；在屋頂邊緣時是腳下那棟的牆
 const footOf = c => c.t ? high(c.t.x, c.t.z) : high(...onFace(c.w, c.u, 0.6)); // 樹根或牆腳的高度
 const topHeight = c => c.t ? c.t.top : c.w.b.top - c.y0;
 function jump() {
+  if (running && court) { leaveCourt('你走開了'); return; }
   if (running && ride) { endRide(); return; }
   if (!running || hop || dizzy > 0) return; if (tug) { const {s} = tug; endTug(); say('放手了'); react(s); } // 拉扯時按跳就是放手
   if (climb) { const [ix, iy] = heading(), l = Math.hypot(ix, iy), a = climb.w ? Math.atan2(climb.w.nx, climb.w.nz) : l > 0.12 ? yaw - Math.atan2(ix, iy) : climb.a; letGo_(); me.root.rotation.y = a; vy = 5; push = {x: Math.sin(a) * 5, z: Math.cos(a) * 5, t: 0.9}; return; } // 從樹上、牆上跳開
@@ -1192,7 +1201,7 @@ function snatch() {
   tug = {s, h, got: 0.12, t: 0, last: 0, hit: Math.random() < 0.4 ? rand(1.8, h.limit) : 99, help: rand(0.3, 1)}; push = null; say('抓住了，快連點！'); cry(me); scream(s);
 }
 function yank() { // 點一下；點得越快，每一下拉得越多
-  if (!tug || !running) return; const gap = tug.t - tug.last; tug.last = tug.t; tug.got += (gap < 0.14 ? 1.25 : gap < 0.22 ? 1.1 : gap < 0.4 ? 0.9 : 0.7) / tug.h.taps; tone(260 + tug.got * 420, 320 + tug.got * 420, 0.05, 0.07, 'square');
+  if (!tug || !running) return; const gap = tug.t - tug.last; tug.last = tug.t; tug.got += (1 + 0.5 * grown()) * (gap < 0.14 ? 1.25 : gap < 0.22 ? 1.1 : gap < 0.4 ? 0.9 : 0.7) / tug.h.taps; tone(260 + tug.got * 420, 320 + tug.got * 420, 0.05, 0.07, 'square');
   if (tug.got >= 1) { const {s} = tug; endTug(); const t = labelOf(s.item); grab(s); say(`搶到${t}`); tone(520, 1040, 0.18, 0.12); react(s); }
 }
 function endTug() { if (!tug) return; tug.s.tug = tug.s.hunted = false; tug.s.path = []; tug = null; }
@@ -1226,15 +1235,16 @@ function react(s) { // 尖叫、逃走或反擊
 }
 function runOff(s) { const p = s.root.position; let best = null; for (let i = 0; i < 8; i++) { const q = randomSpot(p, 18, 40); if (!best || dist(q, pos) > dist(best, pos)) best = q; } s.flee = 6; s.rest = 0; s.path = route(p, best); }
 function scream(s) { if (!audio || !sound || dist(s.root.position, pos) > 45) return; tone(rand(900, 1100), 1500, 0.18, 0.1, 'triangle'); setTimeout(() => tone(1500, 800, 0.4, 0.1, 'triangle'), 170); }
-function stepMad(s, dt) { // 追著猴子踢；猴子在樹上或車頂就打不到
-  const p = s.root.position, dx = pos.x - p.x, dz = pos.z - p.z, d = Math.hypot(dx, dz), low = pos.y - p.y < 1.3; s.mad -= dt * (low ? 1 : 2); s.kick -= dt; let moving = false;
-  s.root.rotation.y = Math.atan2(dx, dz); if (d > 0.95) { const k = Math.min(d - 0.9, 5.4 * dt) / d, x = p.x + dx * k, z = p.z + dz * k; if ((!blocked(x, z) || blocked(p.x, p.z)) && !inside(x, z, 0.4) && Math.abs(high(x, z) - p.y) < 1) { p.set(x, high(x, z), z); moving = true; } else s.mad -= dt * 2; }
+function stepMad(s, dt) { // 追著猴子踢；猴子在樹上或車頂就打不到（魔關羽的掃把打得到車頂）
+  if (s.fallen > 0) { lie(s, dt); return; }
+  const p = s.root.position, dx = pos.x - p.x, dz = pos.z - p.z, d = Math.hypot(dx, dz), low = pos.y - p.y < (s.boss ? 2.9 : 1.3); s.mad -= dt * (low ? 1 : 2); s.kick -= dt; let moving = false;
+  s.root.rotation.y = Math.atan2(dx, dz); if (d > 0.95) { const k = Math.min(d - 0.9, (s.boss ? 6.2 : 5.4) * dt) / d, x = p.x + dx * k, z = p.z + dz * k; if ((!blocked(x, z) || blocked(p.x, p.z)) && !inside(x, z, 0.4) && Math.abs(high(x, z) - p.y) < 1) { p.set(x, high(x, z), z); moving = true; } else s.mad -= dt * 2; }
   swing(s, moving, dt, 13); if (s.arm?.mesh) s.parts[2].rotation.x = s.kick > 0.75 ? -0.7 : -2.6; else if (s.kick > 0.75) s.parts[1].rotation.x = -1.3; // 揮下去或踢出去
-  if (d < (s.arm?.mesh && s.arm.kind !== '安全帽' ? 1.8 : 1.4) && low && s.kick < 0) { s.kick = 1.1; hurt(s, dx / (d || 1), dz / (d || 1)); } if (s.mad <= 0) { s.path = []; s.rest = rand(1, 3); }
+  if (d < (s.boss ? 3.1 : s.arm?.mesh && s.arm.kind !== '安全帽' ? 1.8 : 1.4) && low && s.kick < 0) { s.kick = 1.1; hurt(s, dx / (d || 1), dz / (d || 1)); } if (s.mad <= 0) { s.path = []; s.rest = rand(1, 3); }
 }
-function hurt(s, x, z) {
-  const lost = !!tug, how = s.arm?.mesh ? `被${s.arm.kind}打了一下` : '被踢了一下'; endTug();
-  power -= RULE.hit; today.hit++; dizzy = 0.45; push = {x: x * 7, z: z * 7, t: 0.35}; busy = null; if (climb) letGo_(); endRide(true); push = {x: x * 7, z: z * 7, t: 0.35}; burst(pos, '#ffe03a'); tone(220, 70, 0.2, 0.2, 'square'); cry(me); try { navigator.vibrate?.(80); } catch {}
+function hurt(s, x, z, k = 1) {
+  const lost = !!tug, how = s === rival ? '被猴子咬了一下' : s.arm?.mesh ? `被${s.arm.kind}打了一下` : '被踢了一下'; endTug();
+  court = null; power -= RULE.hit * k * thick(); today.hit++; dizzy = 0.45; push = {x: x * 7, z: z * 7, t: 0.35}; busy = null; if (climb) letGo_(); endRide(true); push = {x: x * 7, z: z * 7, t: 0.35}; burst(pos, '#ffe03a'); tone(220, 70, 0.2, 0.2, 'square'); cry(me); try { navigator.vibrate?.(80); } catch {}
   if (carry?.from === s && !s.item && Math.random() < 0.6) { give(s, carry.type, carry.what); drop_(); say(`${how}，東西被搶回去了`); } else say(lost ? `${how}，沒搶到` : how);
 }
 
@@ -1244,29 +1254,29 @@ function eat() {
   if (!running || !carry || busy || dizzy > 0) return; busy = carry.open ? {kind: 'eat', t: 1.6} : {kind: 'open', t: carry.type === '塑膠袋' ? 0.7 : 1.4}; tone(500, 350, 0.1, 0.05, 'triangle');
 }
 function stepBusy(dt) {
-  if (!busy || (busy.t -= dt) > 0) return; const {kind, v} = busy; busy = null; if (kind === 'search') { search(v); return; } if (!carry) return; const {what} = carry, food = FOOD[what];
+  if (!busy || (busy.t -= dt) > 0) return; const {kind, v} = busy; busy = null; if (kind === 'search') { search(v); return; } if (kind === 'poop' || kind === 'pee') { relieved(kind); return; } if (!carry) return; const {what} = carry, food = FOOD[what];
   if (kind === 'open') {
     if (!food) { say(`翻到${what}，不能吃，丟掉了`); const o = outsideOf(pos.x, pos.z); if (o) drop(once('litter0', litterShapes[0]), ...o, 'litter'); drop_(); return; }
     carry.mesh.removeFromParent(); carry.mesh = foodMesh(what); carry.mesh.position.set(0, 0.86, 0.7); me.root.add(carry.mesh); carry.open = true; say(`翻到${what}！`); return;
   }
-  drop_(); if (!food[0]) { tongue = 3; say('呸！是咖啡，好苦'); tone(300, 120, 0.35, 0.12, 'sawtooth'); return; }
-  const was = power; power = Math.min(100, power + food[0]); today.ate++; total++; say(`吃了${what}，體力 +${Math.round(power - was)}`); tone(520, 880, 0.15, 0.1);
+  drop_(); if (!food[0]) { tongue = 3; bladder = Math.min(4, bladder + 1); say('呸！是咖啡，好苦'); tone(300, 120, 0.35, 0.12, 'sawtooth'); return; }
+  const was = power; power = Math.min(100, power + food[0]); today.ate++; total++; digest(what); say(`吃了${what}，體力 +${Math.round(power - was)}`); tone(520, 880, 0.15, 0.1);
 }
 
 /* ---------- 每天的作息：早上 6 點到凌晨 2 點 ---------- */
 const store = {get: () => { try { return JSON.parse(localStorage.getItem('nsysu-monkey-best')) ?? {}; } catch { return {}; } }, set: v => { try { localStorage.setItem('nsysu-monkey-best', JSON.stringify(v)); } catch {} }};
 const row = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
-function record() { const b = store.get(), n = {days: Math.max(b.days ?? 0, day), ate: Math.max(b.ate ?? 0, total)}; store.set(n); return n; }
-function sheet(title, text, button, next) { $('title').textContent = title; $('story').textContent = text; const b = record(); $('sum').innerHTML = row('今天吃了', `${today.ate} 份`) + row('今天偷搶到', `${today.stole} 次`) + row('今天被打', `${today.hit} 次`) + row('這次總共吃了', `${total} 份`); $('past').textContent = `最佳紀錄：活到第 ${b.days} 天，一次吃了 ${b.ate} 份`; $('again').textContent = button; $('again').onclick = () => { sideways(); next(); }; $('end').hidden = false; }
+function record() { const b = store.get(), n = {...b, days: Math.max(b.days ?? 0, day), ate: Math.max(b.ate ?? 0, total)}; store.set(n); return n; }
+function sheet(title, text, button, next) { $('title').textContent = title; $('story').textContent = text; const b = record(); $('sum').innerHTML = row('體型', stageOf(total)) + row('今天吃了', `${today.ate} 份`) + row('今天偷搶到', `${today.stole} 次`) + row('今天被打', `${today.hit} 次`) + row('這次總共吃了', `${total} 份`); $('past').textContent = `最佳紀錄：活到第 ${b.days} 天，一次吃了 ${b.ate} 份，長到${stageOf(b.ate)}${b.eggs?.length ? `。發現的彩蛋：${b.eggs.join('、')}` : ''}`; $('again').textContent = button; $('again').onclick = () => { sideways(); next(); }; $('end').hidden = false; }
 function settle() { running = false; for (const k in keys) keys[k] = 0; drop_(); endTug(); endRide(true); hop = push = null; if (climb) climb.goal = climb.h; for (const s of students) s.mad = s.flee = 0; }
 function sleep() { const b = climb?.w?.b, where = b ? `${b.name || '大樓'}的${/宿舍|武嶺/.test(b.name) ? '窗戶外面' : '外牆上'}` : climb ? '樹上' : place || '校園裡'; settle(); sheet(`第 ${day} 天結束`, `凌晨 2 點，你在${where}睡著了。`, '睡到天亮', () => { day++; dawn(); say(`第 ${day} 天，早上 6 點`); }); }
-function faint() { power = 0; settle(); if (climb) letGo_(); me.root.rotation.z = Math.PI / 2; sheet('你昏倒了', `你在第 ${day} 天體力歸零，被抓去絕育了。`, '變回小猴子重新開始', () => { day = 1; total = 0; go(HOME.x, HOME.z); dawn(); say('新的一隻小猴子下山了'); }); }
-function dawn() { for (const r of [...racers]) dropRacer(r); hour = RULE.wake; power = RULE.start; today = {ate: 0, stole: 0, hit: 0}; warned = false; dizzy = tongue = 0; clearRaids(); for (const v of vehicles) if (v.type === 'moto' && v.state === 'parked') restock(v); me.root.rotation.z = 0; morning(); overnight(); $('end').hidden = true; running = true; }
+function faint() { power = 0; settle(); if (climb) letGo_(); me.root.rotation.z = Math.PI / 2; sheet('你昏倒了', `你在第 ${day} 天體力歸零，被抓去絕育了。`, '變回小猴子重新開始', () => { day = 1; total = 0; newborn(); go(HOME.x, HOME.z); dawn(); say('新的一隻小猴子下山了'); }); }
+function dawn() { for (const r of [...racers]) dropRacer(r); hour = RULE.wake; power = RULE.start; today = {ate: 0, stole: 0, hit: 0}; warned = false; dizzy = tongue = 0; clearRaids(); clearLife(); for (const v of vehicles) if (v.type === 'moto' && v.state === 'parked') restock(v); me.root.rotation.z = 0; morning(); overnight(); $('end').hidden = true; running = true; }
 
 /* ---------- 每一格的動作 ---------- */
 const heading = () => [stick.x + (keys.KeyD || keys.ArrowRight || 0) - (keys.KeyA || keys.ArrowLeft || 0), -stick.y + (keys.KeyW || keys.ArrowUp || 0) - (keys.KeyS || keys.ArrowDown || 0)];
 function stepMe(dt) {
-  const [ix, iy] = heading(), len = Math.hypot(ix, iy); let moving = running && len > 0.12 && dizzy <= 0 && !tug; dizzy -= dt; tongue -= dt;
+  const [ix, iy] = heading(), len = Math.hypot(ix, iy); let moving = running && len > 0.12 && dizzy <= 0 && !tug; if (court && moving) { if (court.t > 0.5) leaveCourt('你走開了'); else moving = false; } dizzy -= dt; tongue -= dt;
   if (push) { slide(push.x * dt, push.z * dt); if ((push.t -= dt) < 0) push = null; }
   if (ride) stepRide(dt); else if (hop) stepHop(dt); else if (climb) moving = stepClimb(dt, running ? ix : 0, running ? iy : 0);
   else {
@@ -1274,29 +1284,29 @@ function stepMe(dt) {
     fall(dt);
   }
   if (turn !== null) { const d = Math.atan2(Math.sin(turn - yaw), Math.cos(turn - yaw)); yaw += d * Math.min(1, dt * 6); if (Math.abs(d) < 0.03) turn = null; } // 爬牆時鏡頭轉到背後
-  const sit = busy && !moving && grounded && !climb; me.body.rotation.x = sit ? -0.35 : 0; me.tongue.visible = tongue > 0; swing(me, moving, dt, 15); if (strike > 0) me.parts[2].rotation.x = -2; if (ride) me.parts.forEach(l => l.rotation.x = -0.6); else if (!grounded && !climb || hop) [0.7, 0.7, -0.9, -0.9].forEach((a, i) => me.parts[i].rotation.x = a); if (busy) { me.parts[2].rotation.x = me.parts[3].rotation.x = -1.3 + Math.sin(performance.now() / 60) * 0.25; }
+  const sit = (busy || court) && !moving && grounded && !climb; me.body.rotation.x = sit ? -0.35 : 0; me.tongue.visible = tongue > 0; swing(me, moving, dt, 15); if (strike > 0) me.parts[2].rotation.x = -2; if (ride) me.parts.forEach(l => l.rotation.x = -0.6); else if (!grounded && !climb || hop) [0.7, 0.7, -0.9, -0.9].forEach((a, i) => me.parts[i].rotation.x = a); if (busy?.kind === 'poop' || busy?.kind === 'pee') { me.body.rotation.x = -0.3; me.parts[0].rotation.x = me.parts[1].rotation.x = -0.9; } else if (busy) { me.parts[2].rotation.x = me.parts[3].rotation.x = -1.3 + Math.sin(performance.now() / 60) * 0.25; }
   if (tug) { const q = tug.s.root.position, k = performance.now() / 45; me.root.rotation.y = Math.atan2(q.x - pos.x, q.z - pos.z); me.body.rotation.x = -0.2; me.parts[2].rotation.x = me.parts[3].rotation.x = -1.4 + Math.sin(k) * 0.2; }
   if (dizzy > 0) me.root.rotation.z = Math.sin(dizzy * 30) * 0.3; else if (running) me.root.rotation.z = 0;
 }
 function look() { // 找旁邊能互動的東西，只顯示現在能按的按鈕
-  const on = running && !hop && !tug && !ride && dizzy <= 0, by = (list, at, r) => list.reduce((a, o) => { const d = dist(at(o), pos); return d < r && (!a || d < a.d) ? {o, d} : a; }, null)?.o ?? null;
+  const on = running && !hop && !tug && !ride && !court && dizzy <= 0, by = (list, at, r) => list.reduce((a, o) => { const d = dist(at(o), pos); return d < r && (!a || d < a.d) ? {o, d} : a; }, null)?.o ?? null;
   prey = on && !climb && !carry ? by(students.filter(s => s.item && !(s.mad > 0) && !s.ridden && Math.abs(s.root.position.y - pos.y) < 1.7), s => s.root.position, 2.6) : null;
   reachTree = on && !climb && grounded ? by(TREES, t => t, 1.9) : null; if (reachTree && Math.abs(high(reachTree.x, reachTree.z) - pos.y) > 1.2) reachTree = null;
   reachCar = on && !climb && grounded && !reachTree ? by(vehicles.filter(v => (v.state === 'parked') && pos.y < topOf(v) - 0.35 && pos.y > topOf(v) - 2.5 && dist(v.slot, pos) < (v.type === 'car' ? 3.3 : 1.8)), v => v.slot, 4) : null;
   reachWall = on && !climb && grounded && !reachTree && !reachCar ? wallNear() : null;
-  lookWild(on);
+  lookWild(on); lookMate(on);
   chooseMain(on);
   $('tug').hidden = !tug; if (tug) { const c = $('tug'); c.style.width = c.style.height = tug.h.size + 'px'; c.style.setProperty('--got', Math.min(1, tug.got)); c.style.setProperty('--left', Math.max(0, 1 - tug.t / tug.h.limit)); } $('climb').hidden = !!climb || !(reachTree || reachCar || reachWall); if (!$('climb').hidden) { draw($('climb'), reachTree ? 'tree' : reachCar ? 'car' : reachWall.roof ? 'roof' : 'wall'); $('climb').setAttribute('aria-label', reachTree ? '爬樹' : reachCar ? '爬上車' : reachWall.roof ? '爬下去' : '爬牆'); } $('updown').hidden = !climb; $('up').classList.toggle('off', !!climb && climb.goal >= topHeight(climb));
-  $('hint').textContent = tug ? `${tug.s.item?.type ?? ''}・${tug.h.name}・剩 ${Math.max(0, tug.h.limit - tug.t).toFixed(1)} 秒` : busy ? {eat: '吃東西中…', open: '拆袋子中…', search: '翻車廂中…'}[busy.kind] : carry ? carry.open ? `嘴裡：${carry.what}` : labelOf(carry) : ride ? '按跳就下來' : main?.run === take ? main.label : prey ? labelOf(prey.item) : '';
+  $('hint').textContent = tug ? `${tug.s.item?.type ?? ''}・${tug.h.name}・剩 ${Math.max(0, tug.h.limit - tug.t).toFixed(1)} 秒` : busy ? {eat: '吃東西中…', open: '拆袋子中…', search: '翻車廂中…', poop: '用力中…', pee: '尿尿中…'}[busy.kind] : carry ? carry.open ? `嘴裡：${carry.what}` : labelOf(carry) : court ? '走開或按跳就離開' : ride ? '按跳就下來' : main?.run === take ? main.label : prey ? labelOf(prey.item) : '';
 }
-function hud() { const p = Math.max(0, power); $('bar').style.width = p + '%'; $('bar').className = p < RULE.low ? 'hot' : ''; $('hp').textContent = Math.ceil(p); $('ate').textContent = today.ate; $('clock').textContent = `第 ${day} 天 ${String((hour | 0) % 24).padStart(2, '0')}:${String((hour % 1 * 6 | 0) * 10).padStart(2, '0')}`; }
+function hud() { const p = Math.max(0, power); $('bar').style.width = p + '%'; $('bar').className = p < RULE.low ? 'hot' : ''; $('hp').textContent = Math.ceil(p); $('ate').textContent = total; $('stage').textContent = stageOf(total); $('clock').textContent = `第 ${day} 天 ${String((hour | 0) % 24).padStart(2, '0')}:${String((hour % 1 * 6 | 0) * 10).padStart(2, '0')}`; }
 
 
 /* ==================== 第二版：車上的食物、攻擊、校安、猴群 ==================== */
 const COST = {抓: 2, 咬: 3, 撲: 4, 撞: 4, 石頭: 2, 叫: 1}; // 主動攻擊要多扣的體力
 const loot = [], shots = [], raids = {}; // 掉在地上的東西、飛行中的石頭和漆彈、各地驅趕猴群的校安
 let reachLoot = null, foe = null, ride = null, combo = {n: -1, s: null, t: 0}, swat = 0, coolRock = 0, coolRoar = 0, snarl = 0, strike = 0; // ride 是趴在學生身上
-const who = s => s.guard ? '校安' : s.prof ? '教授' : '學生';
+const who = s => s.boss ? '魔關羽' : s.guard ? '校安' : s.prof ? '教授' : '學生';
 const unbike = s => { if (s.bike) { if (s.bike.owner === s) s.bike.owner = null; s.bike = null; s.path = []; } };
 
 /* ---------- 機車上的東西 ---------- */
@@ -1325,14 +1335,16 @@ function letDrop(s) { if (!s.item) return false; const {type, what} = s.item, p 
 function nearFoe() {
   let best = null; const see = (o, p, r, kind) => { const d = dist(p, pos) / r; if (d < 1 && Math.abs(p.y - pos.y) < 1.7 && (!best || d < best.d)) best = {o, p, d, kind}; };
   for (const s of [...students, ...guards()]) if (s.root.visible) see(s, s.root.position, 2.2, 'person');
-  for (const r of riders) if (r.v.type !== 'car' && !(r.stun > 0)) see(r, r.v.root.position, 2.9, 'rider'); for (const r of racers) if (!r.down && r.root.visible) see(r, r.root.position, 3.2, 'racer'); return best;
+  for (const r of riders) if (r.v.type !== 'car' && !(r.stun > 0)) see(r, r.v.root.position, 2.9, 'rider'); for (const r of racers) if (!r.down && r.root.visible) see(r, r.root.position, 3.2, 'racer');
+  for (const m of monkeys) if (!m.hurt && !m.leaving) see(m, m.root.position, 2, 'monkey'); return best;
 }
 function provoke(s, chance) { // 被攻擊之後：還手，或是逃走
-  if (s.raid) { s.angry = 12; say('校安盯上你了！'); return; } if (s.guard) { if (!(s.mad > 0)) say('校安生氣了，快跑！'); s.mad = 10; s.kick = Math.max(s.kick, 0.5); s.shock = 0; return; }
+  if (s.raid) { s.angry = 12; say('校安盯上你了！'); return; } if (s.guard) { if (!(s.mad > 0)) say(`${who(s)}生氣了，快跑！`); s.mad = Math.max(s.mad, 10); s.kick = Math.max(s.kick, 0.5); s.shock = 0; return; }
   if (s.mad > 0) return; if (Math.random() < chance + (s.prof ? 0.2 : 0)) { rage(s, 7); say(`${who(s)}生氣了，快跑！`); } else { s.shock = 0; runOff(s); scream(s); }
 }
 function attack() {
-  if (!running || !foe || swat > 0 || tug || ride || climb || dizzy > 0) return; const {o, p, kind} = foe, a = Math.atan2(p.x - pos.x, p.z - pos.z); swat = 0.42; strike = 0.25; me.root.rotation.y = a; busy = null;
+  if (!running || !foe || swat > 0 || court || tug || ride || climb || dizzy > 0) return; const {o, p, kind} = foe, a = Math.atan2(p.x - pos.x, p.z - pos.z); swat = 0.42; strike = 0.25; me.root.rotation.y = a; busy = null;
+  if (kind === 'monkey') { combo.n = combo.s === o && combo.t > 0 ? (combo.n + 1) % 2 : 0; combo.s = o; combo.t = 1.8; const bite = combo.n === 1; power -= bite ? COST.咬 : COST.抓; tone(bite ? 700 : 500, 200, 0.12, 0.14, 'square'); hitMonkey(o, a); return; }
   if (kind !== 'person') { power -= COST.撞; tone(180, 80, 0.2, 0.2, 'square'); burst(p, '#ffe03a'); push = {x: Math.sin(a) * -4, z: Math.cos(a) * -4, t: 0.2}; topple(o, kind, '撞'); return; }
   combo.n = combo.s === o && combo.t > 0 ? (combo.n + 1) % 3 : 0; combo.s = o; combo.t = 1.8; if (!o.guard) { unbike(o); o.hunted = false; }
   if (combo.n === 2 && !o.guard && !(o.mad > 0)) { power -= COST.撲; ride = {s: o, t: 3.5}; o.ridden = true; o.shock = o.flee = 0; o.path = []; vy = 0; push = null; const had = o.item && !carry; if (had) grab(o); say(had ? `爬到${who(o)}身上，搶到${labelOf(carry)}` : `爬到${who(o)}身上了`); scream(o); return; }
@@ -1352,7 +1364,7 @@ function stepRidden(s, dt) { if (follow(s, 4.4, dt)) s.path = route(s.root.posit
 /* ---------- 丟石頭、吼叫、齜牙 ---------- */
 const splat = (color, x, y, z, parent = scene) => { const s = ball(0.22, color, x, y, z, parent); s.scale.y = parent === scene ? 0.15 : 0.6; setTimeout(() => s.removeFromParent(), 9000); return s; };
 function throwRock() {
-  if (!running || coolRock > 0 || tug || ride || dizzy > 0) return; coolRock = 0.8; strike = 0.25; power -= COST.石頭; const start = new THREE.Vector3(pos.x, pos.y + 0.9, pos.z), V = 22; let best = null;
+  if (!running || coolRock > 0 || court || tug || ride || dizzy > 0) return; coolRock = 0.8; strike = 0.25; power -= COST.石頭; const start = new THREE.Vector3(pos.x, pos.y + 0.9, pos.z), V = 22; let best = null;
   const see = (p, speed, face) => { const d = dist(p, pos); if (d > 24 || d < 0.5) return; const c = ((p.x - pos.x) * Math.sin(yaw) + (p.z - pos.z) * Math.cos(yaw)) / d; if (c > 0.8 && (!best || c - d / 60 > best.k)) best = {k: c - d / 60, p, speed, face}; }; // 自動瞄準畫面前方的人，騎車的會算提前量
   for (const s of [...students, ...guards()]) if (s.root.visible) see(s.root.position, 0, 0); for (const r of riders) if (r.v.type !== 'car') see(r.v.root.position, r.stun > 0 ? 0 : r.speed, r.face); for (const r of racers) if (!r.down && r.root.visible) see(r.root.position, r.speed, r.face);
   const v = new THREE.Vector3(Math.sin(yaw) * V, 3, Math.cos(yaw) * V);
@@ -1360,7 +1372,7 @@ function throwRock() {
   me.root.rotation.y = climb ? me.root.rotation.y : Math.atan2(v.x, v.z); shots.push({m: ball(0.12, '#8d8a84', start.x, start.y, start.z), v, life: 2, g: 9, rock: true}); tone(300, 140, 0.12, 0.08, 'triangle');
 }
 function bellow() {
-  if (!running || coolRoar > 0 || tug || ride) return; coolRoar = 4; power -= COST.叫; cry(me); setTimeout(() => cry(me), 350); startle(); let n = 0;
+  if (!running || coolRoar > 0 || tug || ride) return; coolRoar = 4; power -= COST.叫; cry(me); setTimeout(() => cry(me), 350); startle(); let n = 0; for (const m of monkeys) if (m.mad > 0 && dist(m.root.position, pos) < 10) m.mad -= 3 + 4 * grown();
   for (const s of students) { const d = dist(s.root.position, pos); if (d > 10) continue; if (s.mad > 0) s.mad -= 3; else if (!s.hunted && !(s.flee > 0) && Math.random() < 0.55) { unbike(s); runOff(s); n++; } } say(n ? `吼！嚇跑了 ${n} 個人` : '吼！');
 }
 function grin() { // 齜牙：前面近處的人可能丟下東西逃走，也可能生氣
@@ -1375,6 +1387,7 @@ function stepShot(s, dt) {
     if (s.rock) {
       const o = [...students, ...guards()].find(o => o.root.visible && !o.tug && near_(o.root.position, 0.55, 2.1)), r = !o && riders.find(r => r.v.type !== 'car' && near_(r.v.root.position, 0.95, 2.1)), c = !o && !r && racers.find(r => !r.down && r.root.visible && near_(r.root.position, 1, 2.1));
       if (o) { burst(o.root.position, '#cfcac0'); say(`丟中${who(o)}了`); if (!o.guard) { unbike(o); if (Math.random() < 0.35) letDrop(o); } provoke(o, 0.45); end = true; } else if (r || c) { topple(r || c, r ? 'rider' : 'racer', '丟'); end = true; }
+      else { const m = monkeys.find(m => !m.hurt && !m.leaving && near_(m.root.position, 0.6, 1.3)); if (m) { hitMonkey(m, Math.atan2(s.v.x, s.v.z), true); end = true; } }
     } else {
       const l = Math.hypot(s.v.x, s.v.z) || 1; if (running && near_(pos, 0.5, 1)) { splat(s.color, 0, 0.7, 0, me.root); endRide(true); hurt({arm: {kind: '漆彈', mesh: true}}, s.v.x / l, s.v.z / l); end = true; }
       else { const m = monkeys.find(m => !m.hurt && near_(m.root.position, 0.7, 1.4)); if (m) { splat(s.color, 0, 0.8, 0, m.root); burst(m.root.position, s.color); cry(m); const Z = zones[m.zone]; if (Z.n) Z.n = Math.max(0, Z.n - 1); retreat(m); knock(m, s.v); end = true; } }
@@ -1389,11 +1402,11 @@ function makeGuard(raid) {
   const g = makePerson({shirt: '#26304f', trousers: '#26304f', cap: '#26304f', vest: '#d8f03c'}), tool = raid ? gunShape() : batonShape(); tool.position.set(0, raid ? -0.7 : -0.62, 0.05); if (raid) tool.rotation.x = 1.4; g.parts[raid ? 3 : 2].add(tool);
   return Object.assign(g, {guard: true, raid, path: [], rest: 0, mad: 0, kick: 0, shock: 0, angry: 0, wait: 0, job: null, arm: {kind: '指揮棒', mesh: tool}});
 }
-let patrol = null; const guards = () => [...patrol ? [patrol] : [], ...Object.values(raids).flatMap(r => r.g ? [r.g] : [])];
+let patrol = null; const guards = () => [...patrol ? [patrol] : [], ...boss ? [boss] : [], ...Object.values(raids).flatMap(r => r.g ? [r.g] : [])];
 function put(g, p) { g.root.position.set(p.x, high(p.x, p.z), p.z); g.path = []; g.job = null; g.wait = 0; }
 function stepPatrol(dt) {
   patrol ??= (() => { const g = makeGuard(false); put(g, randomSpot(pos, 40, 90)); return g; })(); const g = patrol, p = g.root.position; g.root.visible = hour >= 7 && hour < 23; if (!g.root.visible) { g.mad = 0; return; }
-  if (dist(p, pos) > 140) put(g, randomSpot(pos, 45, 95)); if (g.mad > 0) { stepMad(g, dt); return; }
+  if (dist(p, pos) > 140) put(g, randomSpot(pos, 45, 95)); if (g.mad > 0 || g.fallen > 0) { stepMad(g, dt); return; }
   if (g.wait > 0) { g.wait -= dt; swing(g, false, dt); g.parts[3].rotation.x = -1.2; const v = g.job; if (g.wait <= 0 && v) { g.job = null; g.rest = rand(1, 4); if (v.why && v.state === 'parked' && !v.owner) Math.random() < 0.3 ? callTruck(v) : ticket(v); } return; }
   if (g.rest > 0) { g.rest -= dt; swing(g, false, dt); return; }
   if (g.job && dist(g.job.slot, p) < 2.2) { g.root.rotation.y = Math.atan2(g.job.slot.x - p.x, g.job.slot.z - p.z); g.path = []; g.wait = 2.5; return; }
@@ -1420,12 +1433,115 @@ function clearRaids() { for (const k in raids) { if (raids[k].g) scene.remove(ra
 function stepWild(dt) {
   swat -= dt; coolRock -= dt; coolRoar -= dt; snarl -= dt; strike -= dt; combo.t -= dt; me.teeth.visible = snarl > 0;
   if (busy?.kind === 'search' && dist(busy.v.slot, pos) > 2.8) busy = null; for (const l of [...loot]) if ((l.t -= dt) < 0) { l.mesh.removeFromParent(); loot.splice(loot.indexOf(l), 1); }
-  stepPatrol(dt); stepRaids(dt); for (const s of [...shots]) stepShot(s, dt); for (const j of [...jobs]) stepJob(j, dt);
+  stepLife(dt); stepPatrol(dt); stepRaids(dt); for (const s of [...shots]) stepShot(s, dt); for (const j of [...jobs]) stepJob(j, dt);
   for (const v of [...vehicles]) if (v.state === 'ticketed' && (v.left -= dt) < 0 && dist(v.slot, pos) > 15) { removeVehicle(v); keepViolations(); }
 }
 function lookWild(on) { // 旁邊能拿的、能打的
   const free_ = on && !carry && !busy && !climb, item = free_ && loot.filter(l => Math.abs(l.y - pos.y) < 1.5 && dist(l, pos) < 1.7).sort((a, b) => dist(a, pos) - dist(b, pos))[0], v = free_ && !item && vehicles.filter(v => v.type === 'moto' && v.state === 'parked' && (v.hang || v.trunk) && dist(v.slot, pos) < 1.9 && Math.abs(v.root.position.y - pos.y) < 1.7).sort((a, b) => dist(a.slot, pos) - dist(b.slot, pos))[0];
-  reachLoot = item ? {item} : v ? {v} : null; foe = on && !climb ? nearFoe() : null; $('wheelbtn').classList.toggle('near', !!foe && last_ === 3); if (last_ === 3) draw($('wheelbtn'), foe && foe.kind !== 'person' ? 'ram' : 'hit');
+  reachLoot = item ? {item} : v ? {v} : null; foe = on && !climb ? nearFoe() : null; $('wheelbtn').classList.toggle('near', !!foe && last_ === 3); if (last_ === 3) draw($('wheelbtn'), foe && (foe.kind === 'rider' || foe.kind === 'racer') ? 'ram' : 'hit');
+}
+
+/* ==================== 第三版：成長、大小便、其他猴子、魔關羽 ==================== */
+// 長大：total 是這隻猴子總共吃了幾份，越吃越大隻、越壯；長大只有好處
+const STAGES = [[0, '小猴子'], [5, '半大猴子'], [12, '成年猴子'], [25, '猴王']], ADULT = 12, FULL = 25;
+const stageOf = n => STAGES.findLast(s => n >= s[0])[1], grown = () => Math.min(1, total / FULL);
+let bulk = 0, gut = 0, bladder = 0, mate = null, court = null; // 現在畫出來的大小、肚子裡的份數、旁邊可以靠近的猴子、正在靠近的猴子
+const NEED = {poop: 2, pee: 1}; // 要吃喝幾份才能大便、小便
+const thick = () => 1 - 0.4 * grown(); // 被打時少扣一些體力
+function shape(dt) { // 慢慢長到該有的大小
+  bulk += (grown() - bulk) * Math.min(1, dt * 2); if (Math.abs(grown() - bulk) < 0.002) bulk = grown();
+  me.root.scale.setScalar(KID + 0.65 * bulk); me.belly.scale.set(1 + 0.5 * bulk, 1 + 0.2 * bulk, 1 + 0.22 * bulk); me.parts.forEach((p, i) => p.position.x = (i % 2 ? 1 : -1) * (0.2 + 0.07 * bulk));
+}
+function digest(what) { // 吃完一份
+  const was = stageOf(total - 1), now = stageOf(total), wet = what === '果汁' || what === '咖啡'; if (!wet) gut = Math.min(6, gut + 1); bladder = Math.min(4, bladder + (wet || what === '水果' ? 1 : 0.5));
+  if (now !== was) setTimeout(() => { if (!running) return; say(now === '成年猴子' ? '你長成成年猴子了！' : now === '猴王' ? '你又胖又壯，變成猴王了！' : `你長大了，現在是${now}`); tone(440, 990, 0.4, 0.14, 'triangle'); }, 1300);
+}
+function newborn() { gut = bladder = 0; bulk = 0; court = null; }
+
+/* ---------- 大小便 ---------- */
+const dung = []; // 玩家留下的，追你的人踩到會滑倒
+const puddle = () => once('pee', () => { const g = new THREE.Group(); for (const [x, z, r] of [[0, 0, 0.42], [0.3, 0.16, 0.24], [-0.22, 0.26, 0.2]]) { const m = tube(r, r, 0.02, 12, '#e8cf3a', x, 0.03, z, g); m.scale.z = 0.8; } return g; });
+function relieve(kind) {
+  if (!running || busy || tug || ride || hop || court || dizzy > 0) return; const poop = kind === 'poop', left = NEED[kind] - (poop ? gut : bladder);
+  if (left > 0) { say(poop ? `肚子裡的東西不夠，再吃 ${Math.ceil(left)} 份才能大便` : '還沒有尿意，再吃點或喝點東西'); return; } if (!grounded && !climb) return; busy = {kind, t: poop ? 1.6 : 1.3};
+}
+function relieved(kind) {
+  const poop = kind === 'poop', v = grounded && !climb ? vehicleAt(pos.x, pos.z) : null, on = v && pos.y > topOf(v) - 0.35 ? v : null, m = poop ? poopShape() : puddle(); if (poop) gut -= NEED.poop; else bladder -= NEED.pee;
+  let x = pos.x, z = pos.z, y = climb ? footOf(climb) : pos.y; if (climb?.w) [x, z] = onFace(climb.w, climb.u, 0.6); m.position.set(x, y, z); m.rotation.y = rand(0, 6); scene.add(m); if (on) on.root.attach(m); // 車頂的會跟著車子走
+  dung.push({m, x, z, y, kind, v: on, t: 150}); if (dung.length > 14) wipe(dung[0]); tone(poop ? 160 : 900, poop ? 70 : 500, poop ? 0.35 : 0.6, 0.1, poop ? 'sawtooth' : 'sine');
+  if (poop && on === shrine) { summon(); return; }
+  const s = students.find(s => !s.hunted && !s.bike && !s.ridden && !(s.mad > 0) && !(s.flee > 0) && dist(s.root.position, pos) < 5); say(s ? `${who(s)}覺得好噁心，跑走了` : on ? `在${on.type === 'car' ? '車頂' : '機車'}上${poop ? '大便' : '尿尿'}了` : poop ? '大便完成，追你的人踩到會滑倒' : '尿完了，好舒服'); if (s) runOff(s);
+}
+function wipe(d) { d.m.removeFromParent(); dung.splice(dung.indexOf(d), 1); }
+function slip(s) { // 追你的人踩到了
+  const p = s.root.position, d = dung.find(d => !d.v && Math.abs(d.y - p.y) < 0.8 && dist(d, p) < 0.7); if (!d) return false; wipe(d); s.fallen = 2.2; s.mad = Math.max(0.01, s.mad - 4); say(`${who(s)}踩到${d.kind === 'poop' ? '大便' : '尿'}滑倒了！`); tone(700, 120, 0.35, 0.16, 'triangle'); return true;
+}
+function lie(s, dt) { // 躺在地上，再爬起來
+  s.fallen -= dt; swing(s, false, dt); const k = s.fallen > 0.5 ? 1 : Math.max(0, s.fallen / 0.5); s.root.rotation.x = -1.45 * k; s.parts[2].rotation.x = s.parts[3].rotation.x = -2.4 * k; if (s.fallen <= 0) { s.fallen = 0; s.root.rotation.x = 0; }
+}
+
+/* ---------- 攻擊其他猴子 ---------- */
+const rival = {arm: {kind: '猴子', mesh: true}}; // hurt 用來寫是誰打的
+function spoil(m) { if (!m.item) return false; const {type, mesh: k} = m.item, p = m.root.position; k.removeFromParent(); m.item = null; const o = outsideOf(p.x, p.z); if (o) spill(type, insideOf(type), o[0], o[1]); return !!o; }
+function rouse(m, t = 8) { // 生氣，追過來打你
+  if (m.wall) letGo(m); if (m.chase) { m.chase.hunted = false; m.chase = null; } m.at = m.dest = null; m.y = m.root.position.y; m.root.rotation.x = 0; m.mad = t; m.nip = 0.6; m.hp ??= 3; hiss(m); if (!m.fangs) { m.fangs = teethShape(); m.root.add(m.fangs); } m.fangs.visible = true;
+}
+function soothe(m) { m.mad = 0; m.hp = undefined; if (m.fangs) m.fangs.visible = false; if (!m.hurt) { m.y = m.root.position.y; m.dest = m.leaving ? hideout(m.root.position) : perch(m, true); } }
+function beaten(m, a) { spoil(m); m.mad = 0; m.hp = undefined; if (m.fangs) m.fangs.visible = false; if (m.chase) { m.chase.hunted = false; m.chase = null; } knock(m, {x: Math.sin(a), z: Math.cos(a)}); cry(m); m.dest = null; m.shy = 25; }
+function hitMonkey(m, a, far) { // 打一下：可能嚇跑，也可能惹火牠和牠的朋友
+  burst(m.root.position, '#ffe03a'); cry(m); if (court?.m === m) court = null; const how = far ? '丟中' : combo.n === 1 ? '咬了' : '抓了';
+  if (m.mad > 0) { m.hp -= 1 + (grown() > 0.45) + (grown() >= 1); if (m.hp <= 0) { beaten(m, a); say('你打贏了，牠逃走了！'); tone(520, 1040, 0.2, 0.12); } else say(`${how}那隻猴子，牠還在生氣`); return; }
+  if (Math.random() < 0.3 + 0.45 * grown()) { const had = spoil(m); m.shy = 25; if (m.wall) letGo(m); m.y = m.root.position.y; if (m.chase) { m.chase.hunted = false; m.chase = null; } m.dest = perch(m, true); m.fear = 1; say(had ? `${how}那隻猴子，牠丟下食物跑了` : `${how}那隻猴子，牠嚇跑了`); return; }
+  rouse(m); const pals = monkeys.filter(o => o !== m && !o.hurt && !o.leaving && !(o.mad > 0) && !o.wall && !o.item && dist(o.root.position, m.root.position) < 9 && Math.random() < 0.25).slice(0, 2); for (const o of pals) rouse(o, 6); say(pals.length ? '牠生氣了，還叫了朋友來！' : '牠生氣了，快跑！');
+}
+function stepRival(m, dt) { // 生氣的猴子會追你，也會跟著爬高
+  const p = m.root.position, dx = pos.x - p.x, dz = pos.z - p.z, d = Math.hypot(dx, dz) || 0.01, near_ = d < 1.6; m.mad -= dt; m.nip -= dt; m.root.rotation.set(0, Math.atan2(dx, dz), 0);
+  if (m.mad <= 0 || d > 30 || !running) { soothe(m); return; } const reach = 0.95 + 0.25 * bulk;
+  if (d > reach) { const k = Math.min(d - reach + 0.05, 6.6 * dt) / d, x = p.x + dx * k, z = p.z + dz * k, B = buildingAt(x, z, 0.3); if (!B || m.y >= B.top - 0.4) { p.x = x; p.z = z; } else m.mad -= dt * 2; }
+  const B = buildingAt(p.x, p.z, 0), floor = B && m.y >= B.top - 0.5 ? B.top : high(p.x, p.z), goal = near_ ? Math.max(floor, pos.y) : floor, up_ = goal - m.y; m.y += Math.sign(up_) * Math.min(Math.abs(up_), dt * (up_ > 0 ? 3.4 : 9)); if (near_ && up_ > 0.5) m.root.rotation.x = -Math.PI / 2; // 追上樹、牆或車頂
+  p.y = m.y + (d > reach ? Math.abs(Math.sin(m.t * 10)) * 0.2 : 0); if (d < reach + 0.35 && Math.abs(m.y - pos.y) < 0.9 && m.nip < 0 && !(dizzy > 0)) { m.nip = 1.3; if (ride) return; hurt(rival, dx / d, dz / d, 0.7); }
+}
+
+/* ---------- 從背後靠近其他猴子：長成成年猴子才可以 ---------- */
+const behind = m => { const a = m.root.rotation.y, p = m.root.position, d = dist(p, pos) || 1; return ((pos.x - p.x) * Math.sin(a) + (pos.z - p.z) * Math.cos(a)) / d < -0.2; };
+function lookMate(on) {
+  mate = on && total >= ADULT && grounded && !climb && !court && !busy ? monkeys.filter(m => !m.hurt && !m.wall && !m.leaving && !m.dest && !m.chase && !(m.mad > 0) && !(m.shy > 0) && Math.abs(m.root.position.y - pos.y) < 0.8 && dist(m.root.position, pos) < 2.4 && behind(m)).sort((a, b) => dist(a.root.position, pos) - dist(b.root.position, pos))[0] ?? null : null;
+}
+function approach() { if (!running || !mate || busy || dizzy > 0) return; court = {m: mate, t: 0, yes: false}; mate = null; push = null; say('你慢慢靠近牠'); }
+function leaveCourt(text) { if (!court) return; court.m.shy = 25; court.m.wait = rand(2, 5); court = null; if (text) say(text); }
+function stepCourt(dt) { // 只是坐在牠後面，看牠要不要讓你待著
+  if (!court) return; const c = court, p = c.m.root.position, a = c.m.root.rotation.y, gap = 1.4 + 0.4 * bulk, x = p.x - Math.sin(a) * gap, z = p.z - Math.cos(a) * gap, d = Math.hypot(x - pos.x, z - pos.z); c.t += dt;
+  if (!monkeys.includes(c.m) || c.m.hurt || c.m.mad > 0 || c.m.leaving) { court = null; return; } if (d > 0.08) { const k = Math.min(1, 1.8 * dt / d); slide((x - pos.x) * k, (z - pos.z) * k); } me.root.rotation.y = a;
+  if (c.yes) { if (c.t > c.end) { const m = c.m; leaveCourt('牠起身走開了'); m.dest = perch(m); } return; } if (c.t < 1.6) return; const k = Math.random();
+  if (k < 0.35) { c.yes = true; c.end = c.t + rand(4, 8); say('牠讓你待在旁邊'); } else if (k < 0.65) { const m = c.m; leaveCourt('牠不想理你，走開了'); m.dest = perch(m, true); } else { const m = c.m; leaveCourt(); rouse(m); say('牠生氣了，快跑！'); }
+}
+
+/* ---------- 魔關羽：在電資四樓停車場的白車車頂大便才會出現 ---------- */
+const SHRINE = {x: 302.3, z: 123.6, rot: 0.06, type: 'car', legal: true, anyone: false, area: '電資四樓停車場'}; let shrine = null, boss = null;
+function parkShrine() { // 固定停在那裡的白車，不會被開走
+  for (const [x, z, w, l] of [[-1.3, 0, 0.1, 5.2], [1.3, 0, 0.1, 5.2], [0, -2.6, 2.7, 0.1], [0, 2.6, 2.7, 0.1]]) { const X = SHRINE.x + x, Z = SHRINE.z + z; box(w, 0.04, l, '#fff6e6', X, high(X, Z) + 0.04, Z, scene); }
+  shrine = park(SHRINE); shrine.root.remove(shrine.block); shrine.root.add(shrine.block = carShape('#ffffff')); shrine.why = null;
+}
+function broomShape() { return once('broom', () => { const g = new THREE.Group(); tube(0.028, 0.028, 1.5, 6, '#d92b2b', 0, -0.55, 0, g); box(0.42, 0.1, 0.1, '#b51f1f', 0, -1.3, 0, g); box(0.46, 0.3, 0.09, '#e8403a', 0, -1.48, 0, g); return g; }); } // 學校打掃用的紅色掃把
+function makeBoss() {
+  const g = makePerson({shirt: '#fbfbf8', trousers: '#17171b', hair: '#f2f1ec'}), r = g.root; const cap = ball(0.34, '#f2f1ec', 0, 1.86, -0.03, r); cap.scale.set(1, 0.72, 1); tube(0.34, 0.31, 0.12, 14, '#e9e7e0', 0, 1.79, -0.05, r); // 蘑菇頭
+  box(0.27, 0.12, 0.1, '#e9b48c', 0, 1.69, 0.21, r); for (const x of [-0.09, 0.09]) box(0.05, 0.05, 0.02, '#1d1318', x, 1.7, 0.27, r); box(0.46, 0.56, 0.2, '#17171b', 0, 1.14, -0.27, r); for (const x of [-0.19, 0.19]) box(0.07, 0.6, 0.04, '#17171b', x, 1.16, 0.18, r); // 臉、黑色後背包和背帶
+  const mesh_ = broomShape(); mesh_.position.y = -0.62; g.parts[2].add(mesh_); return Object.assign(g, {guard: true, boss: true, path: [], rest: 0, mad: 0, kick: 0, shock: 0, arm: {kind: '紅色掃把', mesh: mesh_}});
+}
+function summon() {
+  const first = !(store.get().eggs ?? []).includes('魔關羽'); if (first) { const b = store.get(); store.set({...b, eggs: [...b.eggs ?? [], '魔關羽']}); }
+  if (!boss) { boss = makeBoss(); const list = Array.from({length: 40}, () => { const a = rand(0, 6.3), d = rand(9, 14); return {x: SHRINE.x + Math.sin(a) * d, z: SHRINE.z + Math.cos(a) * d}; }).filter(q => !blocked(q.x, q.z) && !inside(q.x, q.z, 0.6) && Math.abs(high(q.x, q.z) - pos.y) < 3 && [0.25, 0.5, 0.75].every(k => !blocked(q.x + (SHRINE.x + 2.2 - q.x) * k, q.z + (SHRINE.z - q.z) * k))), q = pick(list) ?? {x: SHRINE.x + 4, z: SHRINE.z + 9}; boss.root.position.set(q.x, high(q.x, q.z), q.z); }
+  boss.mad = 28; boss.kick = 0.8; boss.away = 0; const b = $('egg'); b.hidden = false; b.querySelector('small').textContent = first ? '你觸發了彩蛋，已經記在紀錄裡' : '你又觸發了彩蛋'; clearTimeout(summon.t); summon.t = setTimeout(() => b.hidden = true, 5000);
+  tone(110, 70, 0.9, 0.2, 'sawtooth'); setTimeout(() => tone(220, 440, 0.5, 0.16, 'sawtooth'), 500);
+}
+function stepBoss(dt) {
+  if (!boss) return; const p = boss.root.position; if (boss.fallen > 0) { lie(boss, dt); return; } if (boss.mad > 0 && dist(p, pos) < 60) { stepMad(boss, dt); if (!(boss.mad > 0)) say('魔關羽回去顧車了'); return; } boss.mad = 0;
+  if ((boss.away += dt) > 14 && (unseen(p) || boss.away > 40)) { scene.remove(boss.root); boss = null; return; } if (!boss.path.length && dist(p, SHRINE) > 4) boss.path = route(p, {x: SHRINE.x + 2.3, z: SHRINE.z}); const moving = boss.path.length > 0; if (moving) follow(boss, 2.4, dt); swing(boss, moving, dt, 7);
+}
+function clearLife() { if (boss) { scene.remove(boss.root); boss = null; } court = mate = null; for (const m of monkeys) if (m.mad > 0) soothe(m); while (dung.length) wipe(dung[0]); $('egg').hidden = true; }
+function stepLife(dt) {
+  shape(dt); stepCourt(dt); stepBoss(dt); for (const d of [...dung]) if ((d.t -= dt) < 0 || d.v?.gone) wipe(d); for (const m of monkeys) if (m.shy > 0) m.shy -= dt;
+  for (const s of [...students, ...guards()]) if (s.mad > 0 && !(s.fallen > 0)) slip(s);
 }
 
 /* ---------- 車輛 ---------- */
@@ -1639,7 +1755,7 @@ function stepHurt(m, dt) {
 }
 function stepMonkey(m, dt) {
   const p = m.root.position; m.t += dt; m.fear = Math.max(0, m.fear - dt * 0.012);
-  if (m.hurt) { stepHurt(m, dt); return; }
+  if (m.hurt) { stepHurt(m, dt); return; } if (court?.m === m) { m.root.rotation.x = 0; return; } if (m.mad > 0) { stepRival(m, dt); return; }
   if (m.wall) { if ((m.cry -= dt) < 0) { m.cry = rand(16, 45); if (running) cry(m); } if ((m.poop -= dt) < 0) { m.poop = rand(80, 180); const [x, z] = m.wall.e.foot; drop(poopShape(), x, z, 'poop'); } stepWall(m, dt); return; }
   if ((m.cry -= dt) < 0) { m.cry = rand(14, 40); if (running) cry(m); }
   if (!m.leaving) {
@@ -1800,6 +1916,7 @@ function stepCrash(r, dt) {
 }
 /* ---------- 學生 ---------- */
 function stepStudent(s, dt) {
+  if (s.fallen > 0) { lie(s, dt); return; }
   if (s.arm && !(s.mad > 0) && !s.tug) disarm(s);
   if (s.tug) { stepHeld(s, dt); return; }
   if (s.ridden) { stepRidden(s, dt); return; }
@@ -1887,7 +2004,7 @@ function say(t) { $('msg').textContent = t; $('msg').classList.add('on'); clearT
 addEventListener('keydown', e => {
   if (!running || !$('intro').hidden || !$('atlas').hidden) return;
   keys[e.code] = 1; if (e.repeat && e.code !== 'Space') return;
-  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) jump(); } if (e.code === 'KeyE') tug ? yank() : prey && canSneak(prey) ? sneak() : snatch(); if (e.code === 'KeyF') up(); if (e.code === 'KeyC') down(); if (e.code === 'KeyX') attack(); if (e.code === 'KeyB') take(); if (e.code === 'KeyQ') throwRock(); if (e.code === 'KeyT') bellow(); if (e.code === 'KeyV') grin(); if (e.code === 'KeyG') eat();
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) jump(); } if (e.code === 'KeyE') tug ? yank() : prey && canSneak(prey) ? sneak() : snatch(); if (e.code === 'KeyF') up(); if (e.code === 'KeyC') down(); if (e.code === 'KeyX') attack(); if (e.code === 'KeyB') take(); if (e.code === 'KeyQ') throwRock(); if (e.code === 'KeyT') bellow(); if (e.code === 'KeyV') grin(); if (e.code === 'KeyG') eat(); if (e.code === 'KeyZ') relieve('poop'); if (e.code === 'KeyR') relieve('pee'); if (e.code === 'KeyN') approach();
 });
 addEventListener('keyup', e => { keys[e.code] = 0; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
@@ -1946,10 +2063,10 @@ function step(dt) {
   const now = (hall && ({工學院: '理工長廊', 管理學院: '社管長廊'}[hall.name] ?? hall.name + '一樓門口')) || (a?.kind !== 'beach' && a?.name) || shop?.name || part?.name || b?.name || a?.name || way?.name || (MAP.coast.some(l => toLine(l, pos.x, pos.z) < 22) ? '海堤' : ''); if (now !== place) $('place').textContent = place = now; }
 }
 function view() {
-  const far = 5.8; let D = far; const s = Math.sin(yaw) * Math.cos(pitch), c = Math.cos(yaw) * Math.cos(pitch);
+  const far = 5.8 + 1.4 * bulk; let D = far; const s = Math.sin(yaw) * Math.cos(pitch), c = Math.cos(yaw) * Math.cos(pitch);
   const near_ = pos.y - high(pos.x, pos.z) < 4; for (let d = 1; d <= far; d += 0.5) if (solidAt(pos.x - s * d, pos.z - c * d, climb ? 0.3 : 0.9, pos.y + 1.2 + Math.sin(pitch) * d) || near_ && terrace(pos.x, pos.z) !== null && terrace(pos.x - s * d, pos.z - c * d) === null && slope(pos.x - s * d, pos.z - c * d) > pos.y + 1.2 + Math.sin(pitch) * d) { D = Math.max(1.2, d - 0.5); break; }
   camera.position.set(pos.x - s * D, 0, pos.z - c * D); camera.position.y = Math.max(pos.y + 1.2 + Math.sin(pitch) * D, high(camera.position.x, camera.position.z) + 0.6); { const d = deckAt(camera.position.x, camera.position.z); if (d !== null) camera.position.y = pos.y < d - 1.5 ? Math.min(camera.position.y, d - 1.2) : Math.max(camera.position.y, d + 0.7); }
-  camera.lookAt(pos.x, pos.y + 1.1, pos.z); sun.target.position.copy(pos);
+  camera.lookAt(pos.x, pos.y + 1.1 + 0.3 * bulk, pos.z); sun.target.position.copy(pos);
   daylight(); sun.position.copy(sun.target.position).add(sunOffset());
   renderer.render(scene, camera);
 }
@@ -2043,6 +2160,9 @@ const ICON = {
   hit: at(26, 36, 1.12, paw, -14) + at(41, 27, 1.02, slash), ram: '<path d="M2 20h11M1 32h9M2 44h11" stroke="#fff" stroke-width="4"/>' + at(29, 32, .85, face(TEETH, ANGRY)) + at(53, 32, .82, star('#ffd23f')),
   rock: at(18, 40, .92, paw, 18) + `<path d="m38 13 11-4 11 8-1 13-12 6-12-8z" fill="#a8acb5" stroke="${K}" stroke-width="2.8"/><path d="m44 17 6 2" stroke="#fff" stroke-width="3"/><path d="M27 12l-5-5M33 34l-3 6" stroke="#fff" stroke-width="3.5"/>`,
   roar: at(24, 32, 1.02, face(YELL, ANGRY)) + '<path d="M48 22c5 6 5 15 0 21M55 15c9 10 9 25 0 35" fill="none" stroke="#ffe14d" stroke-width="4.5"/>', grin: at(32, 32, 1.22, face(TEETH, ANGRY)),
+  poop: `<path d="M13 52c-8-3-6-14 3-14-3-8 3-12 8-12-1-7 5-10 10-17 1 8 8 8 7 17 6 1 9 6 7 12 9 1 11 12 2 14z" fill="#8a5630" stroke="${K}" stroke-width="2.8"/><path d="M20 38q12 5 25 0M26 26q7 3 13 0" fill="none" stroke="#5e3718" stroke-width="2.6"/><circle cx="26" cy="44" r="2.6" fill="#fff"/><circle cx="39" cy="44" r="2.6" fill="#fff"/><path d="M7 26q-4-5 0-10M58 26q4-5 0-10" fill="none" stroke="#b7e35a" stroke-width="3.6"/>`,
+  pee: at(25, 22, .95, face(SMILE)) + `<path d="M46 14c6 9 9 13 9 18a9 9 0 0 1-18 0c0-5 3-9 9-18z" fill="#ffe14d" stroke="${K}" stroke-width="2.8"/><ellipse cx="32" cy="54" rx="24" ry="6" fill="#ffe14d" stroke="${K}" stroke-width="2.6"/>`,
+  near: at(21, 38, .92, face(SMILE)) + at(46, 26, .8, face('')) + '<path d="M22 12h14M30 6l7 6-7 6" fill="none" stroke="#25a244" stroke-width="4.5"/>',
   sound: '<path d="M8 25h11l14-12v38L19 39H8z" fill="#fff"/><path d="M41 23c5 6 5 12 0 18M48 16c10 10 10 22 0 32" fill="none" stroke="#fff" stroke-width="5"/>',
   swap: '<path d="M10 22h40M40 11l11 11-11 11M54 43H14M24 32 13 43l11 11" fill="none" stroke="#fff" stroke-width="5.5"/>', help: '<path d="M20 23c0-19 27-17 25-1 0 10-13 10-13 21M32 54v1" fill="none" stroke="#fff" stroke-width="6.5"/>'
 };
@@ -2055,20 +2175,20 @@ function chooseMain(on) {
   let c = null; if (on && carry && !busy) c = carry.open ? [...['果汁', '咖啡'].includes(carry.what) ? ['drink', '喝'] : ['eat', '吃'], eat, ''] : ['open', '拆開', eat, ''];
   else if (on && !carry && !busy) {
     const near_ = reachLoot && dist(reachLoot.item ?? reachLoot.v.slot, pos), L = reachLoot && (reachLoot.item ? ['pick', '撿起來', take, ''] : reachLoot.v.hang ? [reachLoot.v.hang.cup ? 'hangdrink' : 'hangfood', `拿${reachLoot.v.hang.what}`, take, ''] : ['trunk', '翻車廂', take, '']);
-    if (prey && (!L || dist(prey.root.position, pos) <= near_)) c = canSneak(prey) ? ['sneak', '偷', sneak, ''] : ['grab', '搶', snatch, 'hot']; else c = L;
+    if (prey && (!L || dist(prey.root.position, pos) <= near_)) c = canSneak(prey) ? ['sneak', '偷', sneak, ''] : ['grab', '搶', snatch, 'hot']; else c = L; if (!c && mate) c = ['near', '靠近', approach, ''];
   }
   main = c && {icon: c[0], label: c[1], run: c[2]}; const b = $('main'); b.hidden = !c; if (c) { draw(b, c[0]); b.className = c[3]; b.setAttribute('aria-label', c[1]); b.dataset.label = c[1].slice(0, 3); }
 }
 
 /* ---------- 動作輪盤：按住展開，滑到想要的動作再放開；點一下重複上次的動作 ---------- */
-const WHEEL = [['roar', '吼叫', () => bellow(), 0, -1], ['grin', '齜牙', () => grin(), 1, 0], ['rock', '丟石頭', () => throwRock(), 0, 1], ['hit', '攻擊', () => foe ? attack() : running && say('旁邊沒有人可以攻擊'), -1, 0]]; // 方向：上、右、下、左
+const WHEEL = [['roar', '吼叫', () => bellow(), 0, -1], ['grin', '齜牙', () => grin(), 0.87, -0.5], ['rock', '丟石頭', () => throwRock(), 0.87, 0.5], ['hit', '攻擊', () => foe ? attack() : running && say('旁邊沒有對象可以攻擊'), -0.87, -0.5], ['poop', '大便', () => relieve('poop'), -0.87, 0.5], ['pee', '尿尿', () => relieve('pee'), 0, 1]]; // 六個方向：上吼叫、右上齜牙、右下丟石頭、下尿尿、左下大便、左上攻擊
 let last_ = 3, spin = null;
-function drawWheel() { $('wheel').hidden = !spin?.open; WHEEL.forEach(([id], i) => $('w-' + id).classList.toggle('on', spin?.pick === i)); $('w-name').textContent = spin?.pick >= 0 ? WHEEL[spin.pick][1] : '取消'; }
+function drawWheel() { $('wheel').hidden = !spin?.open; WHEEL.forEach(([id], i) => { const b = $('w-' + id); b.classList.toggle('on', spin?.pick === i); b.classList.toggle('no', id === 'poop' ? gut < NEED.poop : id === 'pee' && bladder < NEED.pee); }); $('w-name').textContent = spin?.pick >= 0 ? WHEEL[spin.pick][1] : '取消'; }
 {
   const b = $('wheelbtn'), stop = () => { clearTimeout(spin?.timer); spin = null; drawWheel(); };
   b.addEventListener('contextmenu', e => e.preventDefault());
   b.addEventListener('pointerdown', e => { if (e.button || spin || !running) return; e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} const [x, y] = screenAt(e); spin = {id: e.pointerId, x, y, pick: -1, open: false}; spin.timer = setTimeout(() => { if (spin) { spin.open = true; drawWheel(); } }, 180); });
-  b.addEventListener('pointermove', e => { if (spin?.id !== e.pointerId) return; const [x, y] = screenAt(e), dx = x - spin.x, dy = y - spin.y, far = Math.hypot(dx, dy) > 22, was = spin.pick; spin.pick = far ? Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 1 : 3 : dy > 0 ? 2 : 0 : -1; if (far) spin.open = true; if (was !== spin.pick || far) drawWheel(); });
+  b.addEventListener('pointermove', e => { if (spin?.id !== e.pointerId) return; const [x, y] = screenAt(e), dx = x - spin.x, dy = y - spin.y, far = Math.hypot(dx, dy) > 22, was = spin.pick; spin.pick = far ? WHEEL.reduce((a, w, i) => dx * w[3] + dy * w[4] > dx * WHEEL[a][3] + dy * WHEEL[a][4] ? i : a, 0) : -1; if (far) spin.open = true; if (was !== spin.pick || far) drawWheel(); });
   b.addEventListener('pointerup', e => { if (spin?.id !== e.pointerId) return; const {open, pick} = spin; stop(); if (open && pick < 0) return; if (open) { last_ = pick; draw(b, WHEEL[pick][0]); } WHEEL[last_][2](); });
   b.addEventListener('pointercancel', stop); b.addEventListener('click', e => { if (e.detail === 0) WHEEL[last_][2](); });
 }
@@ -2076,7 +2196,7 @@ function drawWheel() { $('wheel').hidden = !spin?.open; WHEEL.forEach(([id], i) 
 /* ---------- 開始 ---------- */
 const HOME = pick(zones.文學院.at) ?? MAP.start; go(HOME.x, HOME.z); me.root.rotation.y = yaw; // 從靠近柴山的文學院開始
 for (const s of slots) if (s.legal && Math.random() < (s.type === 'moto' ? 0.42 : 0.4)) park(s, s.type === 'car' ? !s.anyone || Math.random() < 0.3 : Math.random() < (s.anyone ? PERMIT.open : PERMIT.inside)); // 合法停放的車
-stepRush(0, true);
+parkShrine(); stepRush(0, true);
 stream();
 for (let i = 0; i < 14; i++) addStudent();
 for (let i = 0; i < 3; i++) { const s = makePerson({shirt: pick(['#f4f0e6', '#c9d8e6', '#8a94a6']), trousers: '#2b2a30', hair: pick(['#b9b5ae', '#8d8a86', '#4a4644'])}); for (const x of [-0.09, 0.09]) box(0.13, 0.09, 0.02, '#1b1d1f', x, 1.74, 0.25, s.root); s.prof = true; walker(s, randomSpot()); } // 教授
@@ -2094,4 +2214,4 @@ renderer.setAnimationLoop(t => { const dt = Math.max(0, Math.min(0.05, (t - last
 for (const id of [...MAP.buildings.map(b => b.id), ...Object.keys(kinds)]) if (target(id).model) // map.json 裡填了 model 的
   loader.loadAsync(target(id).model).then(g => setModel(id, g)).catch(e => { console.warn(e); say(`${target(id).name} 的模型載入失敗`); });
 
-if (location.hostname === 'localhost') window.game = {THREE, pos, me, students, monkeys, vehicles, TREES, renderer, scene, camera, step, view, go, look, jump, up, down, solidAt, MAP, snatch, sneak, yank, canSneak, rage, callHelp, HARD, tug: () => tug, take, attack, throwRock, roar: bellow, grin, stock, loot, shots, raids, zones, guards, riders, racers, addRacers, crowd, vehicleAt, blocked, jobs, setSwat: () => { swat = coolRock = coolRoar = snarl = 0; }, wild: () => ({ride: ride && ride.t, foe: foe && foe.kind, main: main && main.label, last: last_, spin: spin && spin.pick, reach: reachLoot && (reachLoot.item ? 'item' : reachLoot.v.hang ? 'hang' : 'trunk')}), eat, give, react, hurt, floorAt, shut, topOf, high, place: () => place, aimAt: y => yaw = y, tilt: p => pitch = p, setHour: h => hour = h, setPower: v => power = v, setStick: v => stick = v, stopLoop: () => renderer.setAnimationLoop(null), state: () => ({hour, day, power, today, total, running, climb: climb && climb.h, wall: climb?.w && [climb.w.b.name, climb.w.i, climb.u], grounded, carry: carry && [carry.type, carry.what, carry.open], busy: busy?.kind, prey: !!prey, y: pos.y})};
+if (location.hostname === 'localhost') window.game = {relieve, approach, hitMonkey, rouse, addMonkey, dung, get shrine() { return shrine; }, get boss() { return boss; }, SHRINE, setTotal: n => { total = n; bulk = grown(); }, fill: (a, b) => { gut = a; bladder = b; }, life: () => ({bulk, gut, bladder, total, court: court && {t: court.t, yes: court.yes}, mate: !!mate}), THREE, pos, me, students, monkeys, vehicles, TREES, renderer, scene, camera, step, view, go, look, jump, up, down, solidAt, MAP, snatch, sneak, yank, canSneak, rage, callHelp, HARD, tug: () => tug, take, attack, throwRock, roar: bellow, grin, stock, loot, shots, raids, zones, guards, riders, racers, addRacers, crowd, vehicleAt, blocked, jobs, setSwat: () => { swat = coolRock = coolRoar = snarl = 0; }, wild: () => ({ride: ride && ride.t, foe: foe && foe.kind, main: main && main.label, last: last_, spin: spin && spin.pick, reach: reachLoot && (reachLoot.item ? 'item' : reachLoot.v.hang ? 'hang' : 'trunk')}), eat, give, react, hurt, floorAt, shut, topOf, high, place: () => place, aimAt: y => yaw = y, tilt: p => pitch = p, setHour: h => hour = h, setPower: v => power = v, setStick: v => stick = v, stopLoop: () => renderer.setAnimationLoop(null), state: () => ({hour, day, power, today, total, running, climb: climb && climb.h, wall: climb?.w && [climb.w.b.name, climb.w.i, climb.u], grounded, carry: carry && [carry.type, carry.what, carry.open], busy: busy?.kind, prey: !!prey, y: pos.y})};
