@@ -1741,7 +1741,7 @@ function endDay() { // 晚上 11 點下班，顯示當天紀錄
 function newDay() { day++; ban = 0; for (const r of [...racers]) dropRacer(r); hour = MAP.time.open; today = blank(); morning(); overnight(); score(); $('end').hidden = true; running = true; say(`第 ${day} 天，早班開始`); }
 function aim(on) { if (on && tool !== 'gun') { hold('gun'); if (tool !== 'gun') return; } if (on && riding) ride(false); aiming = on; aimButton(); $('cross').hidden = !on; gun.visible = on; guard.root.visible = !on; pitch = on ? 0 : 0.3; resize(); }
 addEventListener('keydown', e => {
-  if (!running || !$('intro').hidden || !$('atlas').hidden) return;
+  if (!running || !$('intro').hidden || !$('atlas').hidden || !$('leave').hidden) return;
   keys[e.code] = 1; if (e.repeat && e.code !== 'Space') return;
   if (fishing || e.code === 'KeyG' && seaAt) { if (e.code === 'Space' || e.code === 'KeyG') { e.preventDefault(); if (!e.repeat) { pull = !!fishing; hook(); } } else if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyF', 'Escape'].includes(e.code)) stopFishing('收竿'); keys[e.code] = 0; return; }
   if (e.code === 'Space') { e.preventDefault(); jump(); } if (e.code === 'Digit1' || e.code === 'Numpad1') hold('baton'); if (e.code === 'Digit2' || e.code === 'Numpad2') hold('gun');
@@ -1842,7 +1842,7 @@ function view() {
     for (let d = 1; d <= far; d += 0.5) if (inside(pos.x - s * d, pos.z - c * d, 0.9) || terrace(pos.x, pos.z) !== null && terrace(pos.x - s * d, pos.z - c * d) === null && slope(pos.x - s * d, pos.z - c * d) > pos.y + 1.2 + Math.sin(pitch) * d) { D = Math.max(1.2, d - 0.5); break; }
     camera.position.set(pos.x - s * D, 0, pos.z - c * D); camera.position.y = Math.max(pos.y + 1.7 + Math.sin(pitch) * D, high(camera.position.x, camera.position.z) + 0.7); { const d = deckAt(camera.position.x, camera.position.z); if (d !== null) camera.position.y = pos.y < d - 1.5 ? Math.min(camera.position.y, d - 1.2) : Math.max(camera.position.y, d + 0.7); } camera.lookAt(pos.x, pos.y + 1.9, pos.z); sun.target.position.copy(pos);
   }
-  motor(riding && running && $('atlas').hidden && $('intro').hidden);
+  motor(riding && running && $('atlas').hidden && $('intro').hidden && $('leave').hidden);
   daylight(); sun.position.copy(sun.target.position).add(sunOffset());
   placeRide(); renderer.render(scene, camera);
 }
@@ -1887,6 +1887,7 @@ const ICON = {
   bite: rod + thread(30) + at(47, 40, .9, fish_, 70) + `<path d="M12 6v16M12 30v1" stroke="#fff" stroke-width="10"/><path d="M12 6v16M12 30v1" stroke="#e01e37" stroke-width="6"/>` + sea,
   reel: `<g stroke="${K}" stroke-width="2.600"><circle cx="32" cy="34" r="15" fill="#a8acb5"/><circle cx="32" cy="34" r="6" fill="#fff"/><path d="M32 34 43 45" fill="none" stroke-width="6"/><circle cx="45" cy="47" r="5.500" fill="#e8423f"/></g><path d="M9 38A24 24 0 1 1 50 18" fill="none" stroke="#fff" stroke-width="8"/><path d="M9 38A24 24 0 1 1 50 18" fill="none" stroke="#25a244" stroke-width="4.500"/><path d="M57 25 43 23 54 11z" fill="#25a244" stroke="#fff" stroke-width="2"/>`,
   quit: rod + thread(26) + at(48, 40, 1.15, cross),
+  swap: '<path d="M10 22h40M40 11l11 11-11 11M54 43H14M24 32 13 43l11 11" fill="none" stroke="#fff" stroke-width="5.500"/>',
   sound: '<path d="M8 25h11l14-12v38L19 39H8z" fill="#fff"/><path d="M41 23c5 6 5 12 0 18M48 16c10 10 10 22 0 32" fill="none" stroke="#fff" stroke-width="5"/>', help: '<path d="M20 23c0-19 27-17 25-1 0 10-13 10-13 21M32 54v1" fill="none" stroke="#fff" stroke-width="6.500"/>'
 };
 ICON.unaim = ICON.aim + at(51, 51, 1, cross);
@@ -1971,11 +1972,16 @@ function drawMini() { // 每秒畫八次就夠
   g.fillStyle = '#3b1f2bd9'; g.beginPath(); g.arc(W - 12, 12, 8, 0, 7); g.fill(); g.fillStyle = '#fff6e6'; g.font = '900 10px "Noto Sans TC",sans-serif'; g.fillText('北', W - 12, 12.5);
 }
 $('help').onclick = () => { if (!running) return; stopFishing(); aim(false); $('go').textContent = '回到遊戲'; $('intro').hidden = false; $('intro').scrollTop = 0; };
-addEventListener('keydown', e => { if (e.repeat || !running) return; const k = e.key.toLowerCase(); if (k === 'h') $('intro').hidden ? $('help').click() : $('intro').hidden = true; if (k === 'm' && $('intro').hidden) $('atlas').hidden ? $('map').click() : $('atlas').hidden = true; });
+addEventListener('keydown', e => { if (e.repeat || !running || !$('leave').hidden) return; const k = e.key.toLowerCase(); if (k === 'h') $('intro').hidden ? $('help').click() : $('intro').hidden = true; if (k === 'm' && $('intro').hidden) $('atlas').hidden ? $('map').click() : $('atlas').hidden = true; });
 $('map').onclick = () => { stopFishing(); aim(false); $('atlas').hidden = false; drawMap(); { const c = $('plan'); $('atlas').scrollTop = c.offsetTop + c.clientHeight * (pos.z - campusBox[1]) / (campusBox[3] - campusBox[1]) - VH / 2; } };
 $('plan').onclick = e => { const b = boxAt($('plan')), [ex, ey] = screenAt(e), k = (campusBox[2] - campusBox[0]) / b.width, x = campusBox[0] + (ex - b.left) * k, z = campusBox[1] + (ey - b.top) * k; if (!offCampus(x, z)) go(x, z); };
 $('fly').onclick = () => { const p = spots[$('dest').value]; go(p.x, p.z); };
 $('shut').onclick = () => $('atlas').hidden = true;
+// 換角色：先問過玩家再離開，視窗開著時遊戲暫停
+$('back').onclick = () => { if (!running) return; pull = false; for (const k in keys) keys[k] = 0; $('leave').hidden = false; };
+$('stay').onclick = () => $('leave').hidden = true;
+$('swap').onclick = () => { location.href = 'index.html'; };
+addEventListener('keydown', e => { if (e.code === 'Escape') $('leave').hidden = true; });
 
 /* ---------- 開始 ---------- */
 for (const s of slots) if (s.legal && Math.random() < (s.type === 'moto' ? 0.42 : 0.4)) park(s, s.type === 'car' ? !s.anyone || Math.random() < 0.3 : Math.random() < (s.anyone ? PERMIT.open : PERMIT.inside)); // 合法停放的車；開放停車場裡多半是沒有證的學生和訪客
@@ -1996,7 +2002,7 @@ $('again').onclick = newDay;
 window.claude?.hot?.snapshot?.(() => ({today, day, hour, log}));
 $('go').disabled = false; $('go').textContent = '開始巡邏';
 let last = performance.now();
-renderer.setAnimationLoop(t => { const dt = Math.max(0, Math.min(0.05, (t - last) / 1000)); last = t; if ($('atlas').hidden && ($('intro').hidden || !running)) step(dt); view(); if (running) drawMini(); });
+renderer.setAnimationLoop(t => { const dt = Math.max(0, Math.min(0.05, (t - last) / 1000)); last = t; if ($('atlas').hidden && $('leave').hidden && ($('intro').hidden || !running)) step(dt); view(); if (running) drawMini(); });
 
 for (const id of [...MAP.buildings.map(b => b.id), ...Object.keys(kinds)]) if (target(id).model) // map.json 裡填了 model 的
   loader.loadAsync(target(id).model).then(g => setModel(id, g)).catch(e => { console.warn(e); say(`${target(id).name} 的模型載入失敗`); });
