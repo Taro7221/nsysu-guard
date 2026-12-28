@@ -110,14 +110,14 @@ body.low #tools{left:166px;bottom:16px;transform:none;padding:4px;gap:4px}body.l
 #role .roles button{flex:1;border-radius:16px;padding:16px 8px;font-weight:900;font-size:22px;line-height:1.3;color:#fff;background:var(--hot)}
 #role .roles span{display:block;font-size:44px;line-height:1.2}
 #role .roles em{display:block;font-style:normal;font-weight:500;font-size:14px}
-#role #role-monkey{background:#8b7d80}
+#role #role-monkey{background:#9a6234}
 #role #role-msg{min-height:1.5em;margin:12px 0 0;text-align:center;font-weight:900;color:#b8331a}
 </style>
 <div class="sheet" id="role"><div>
   <h2>選擇你的角色</h2>
   <div class="roles">
     <button id="role-guard"><span aria-hidden="true">👮</span>校安<em>巡邏校園</em></button>
-    <button id="role-monkey"><span aria-hidden="true">🐒</span>猴子<em>🔒 功能開發中</em></button>
+    <button id="role-monkey"><span aria-hidden="true">🐒</span>猴子<em>求生模式・第一版</em></button>
   </div>
   <p id="role-msg" role="status"></p>
 </div></div>
@@ -132,7 +132,7 @@ body.low #tools{left:166px;bottom:16px;transform:none;padding:4px;gap:4px}body.l
   // 瀏覽器規定要玩家點過畫面才能鎖定方向，所以在按下角色時進全螢幕並鎖成橫向
   const lock = () => { if (phone && !document.fullscreenElement) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); };
   document.getElementById('role-guard').onclick = () => { lock(); role.hidden = true; };
-  document.getElementById('role-monkey').onclick = () => { lock(); document.getElementById('role-msg').textContent = '猴子功能正在開發中，敬請期待！'; };
+  document.getElementById('role-monkey').onclick = () => { location.href = 'monkey.html'; }; // 猴子是另一個網頁，不會動到校安的程式
 }
 </script>
 <!-- 角色選擇：結束 -->
