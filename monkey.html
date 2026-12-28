@@ -66,6 +66,7 @@ body.tiny #main{width:72px;height:72px}body.tiny #climb{width:58px;height:58px;p
 #updown{display:flex;flex-direction:column;gap:4px}#updown button{width:64px;height:50px;padding:8px 10px;border-radius:0;background:none;box-shadow:none;filter:drop-shadow(0 3px 0 #93a516)}#updown button::before{content:"";display:block;width:100%;height:100%;background:var(--vest);clip-path:polygon(50% 0,100% 100%,0 100%)}#updown #down::before{clip-path:polygon(0 0,100% 0,50% 100%)}#updown button:active{filter:none}#updown .off{opacity:.4}
 body.low #hint{bottom:auto;top:102px}#hint{position:fixed;left:50%;bottom:220px;transform:translateX(-50%);max-width:40%;background:var(--deep);border-radius:12px;padding:6px 14px;text-align:center;pointer-events:none}#hint:empty{display:none}
 #back{color:var(--ink);background:var(--deep);border-radius:14px;padding:0 10px;min-height:44px;text-decoration:none;flex:none}
+#leave .row{margin:0}#leave button{font-weight:900;font-size:18px;min-height:48px}#leave #swap{background:var(--hot);color:#fff}
 </style>
 </head>
 <body>
@@ -111,6 +112,10 @@ body.low #hint{bottom:auto;top:102px}#hint{position:fixed;left:50%;bottom:220px;
   <small>學生自製，非學校官方作品。地圖資料 © OpenStreetMap contributors，地形取自 Copernicus DEM（© DLR e.V. 2010–2014、© Airbus Defence and Space GmbH 2014–2018，由歐盟與 ESA 提供），樓高與紅線為示意。</small>
 </div></div>
 
+<div class="sheet" id="leave" hidden role="dialog" aria-modal="true" aria-labelledby="leaving"><div>
+  <h2 id="leaving">要換角色嗎？</h2><p>會回到選角色的畫面，這一局的進度不會保留。最佳紀錄和徽章會留著。</p>
+  <div class="row"><button id="stay">繼續玩</button><button id="swap">換角色</button></div>
+</div></div>
 <div class="sheet" id="end" hidden><div>
   <h2 id="title"></h2><p id="story"></p><table id="sum"></table><p id="past"></p><button class="go" id="again"></button>
 </div></div>
