@@ -1739,7 +1739,7 @@ function endDay() { // 晚上 11 點下班，顯示當天紀錄
   $('past').textContent = log.length > 1 ? `累計 ${log.length} 天，共收入 ${yuan(log.reduce((a, b) => a + b.money, 0))}` : ''; $('end').hidden = false;
 }
 function newDay() { day++; ban = 0; for (const r of [...racers]) dropRacer(r); hour = MAP.time.open; today = blank(); morning(); overnight(); score(); $('end').hidden = true; running = true; say(`第 ${day} 天，早班開始`); }
-function aim(on) { if (on && tool !== 'gun') { hold('gun'); if (tool !== 'gun') return; } if (on && riding) ride(false); aiming = on; $('aim').hidden = !on; $('cross').hidden = !on; gun.visible = on; guard.root.visible = !on; pitch = on ? 0 : 0.3; resize(); }
+function aim(on) { if (on && tool !== 'gun') { hold('gun'); if (tool !== 'gun') return; } if (on && riding) ride(false); aiming = on; aimButton(); $('cross').hidden = !on; gun.visible = on; guard.root.visible = !on; pitch = on ? 0 : 0.3; resize(); }
 addEventListener('keydown', e => {
   if (!running || !$('intro').hidden || !$('atlas').hidden) return;
   keys[e.code] = 1; if (e.repeat && e.code !== 'Space') return;
@@ -1844,7 +1844,7 @@ function view() {
   }
   motor(riding && running && $('atlas').hidden && $('intro').hidden);
   daylight(); sun.position.copy(sun.target.position).add(sunOffset());
-  renderer.render(scene, camera);
+  placeRide(); renderer.render(scene, camera);
 }
 let turned = false, VW = innerWidth, VH = innerHeight; // 直拿手機時整個畫面轉 90 度，VW、VH 是轉完以後的寬高
 const screenAt = e => turned ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY], boxAt = el => { const r = el.getBoundingClientRect(); return turned ? {left: r.top, top: innerWidth - r.right, width: r.height, height: r.width} : r; };
@@ -1893,23 +1893,38 @@ ICON.unaim = ICON.aim + at(51, 51, 1, cross);
 function draw(el, name) { if (el.dataset.now === name) return; el.dataset.now = name; el.innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true">${ICON[name]}</svg>`; }
 for (const el of document.querySelectorAll('[data-icon]')) draw(el, el.dataset.icon);
 draw($('wheelbtn'), tool);
-function rideButtons() { // 騎車時，跳的位置換成下車；輪盤上的騎車會跟著距離換
-  const j = $('jump'), jl = riding ? '下車' : '跳', [icon, label] = riding ? ['off', '下車'] : dist(bike.position, pos) > 4 ? ['call', '叫機車'] : ['ride', '騎車'];
-  draw(j, riding ? 'off' : 'jump'); if (j.dataset.label !== jl) { j.dataset.label = jl; j.dataset.key = riding ? 'F' : '空白'; j.setAttribute('aria-label', jl); }
-  draw($('w-ride'), icon); if ($('w-ride').dataset.label !== label) { $('w-ride').dataset.label = label; drawWheel(); }
+function aimButton() { const b = $('aim'), t = aiming ? '不瞄準' : '瞄準'; draw(b, aiming ? 'unaim' : 'aim'); b.dataset.label = t; b.setAttribute('aria-label', t); }
+aimButton();
+function rideButtons() { // 左邊的騎車按鈕和輪盤上的騎車，會跟著距離換成叫機車、下車
+  const [icon, label] = riding ? ['off', '下車'] : dist(bike.position, pos) > 4 ? ['call', '叫機車'] : ['ride', '騎車'];
+  $('ride').hidden = !!fishing; $('jump').style.visibility = riding ? 'hidden' : '';
+  for (const id of ['ride', 'w-ride']) { const b = $(id); draw(b, icon); if (b.dataset.label !== label) { b.dataset.label = label; if (id === 'ride') b.setAttribute('aria-label', label); else drawWheel(); } }
+}
+
+let rideSide = 1;
+function placeRide() { // 走近機車時，騎車按鈕貼在畫面上的機車旁邊；機車太遠、不在畫面裡或騎車中就放回搖桿上方
+  const b = $('ride'), s = b.style; let at_ = null;
+  if (!riding && !fishing && dist(bike.position, pos) <= 4) {
+    camera.updateMatrixWorld(); const p = bike.position.clone(); p.y += 0.9; p.project(camera);
+    if (p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) {
+      const x = (p.x + 1) / 2 * VW, y = (1 - p.y) / 2 * VH, w = b.offsetWidth; if (Math.abs(x - VW / 2) > 20) rideSide = Math.sign(x - VW / 2); // 放在遠離校安的那一側
+      const top = Math.max(100, Math.min(VH - w - 14, y - w / 2)), right = top + w > VH - 170 ? 290 : 150; at_ = [Math.max(156, Math.min(VW - right - w, x + rideSide * (w / 2 + 34) - w / 2)), top];
+    }
+  }
+  b.classList.toggle('by', !!at_); s.left = at_ ? at_[0] + 'px' : ''; s.top = at_ ? at_[1] + 'px' : '';
 }
 
 /* ---------- 動作輪盤：點一下換工具；按住滑到想要的動作再放開 ---------- */
-const WHEEL = [['ride', () => ride(!riding)], ['gun', () => hold('gun')], ['aim', () => aim(!aiming)], ['baton', () => hold('baton')]]; // 方向：上、右、下、左
+const WHEEL = [['ride', () => ride(!riding)], ['gun', () => hold('gun')], null, ['baton', () => hold('baton')]]; // 方向：上、右、下（空的）、左
 let spin = null;
-function drawWheel() { $('wheel').hidden = !spin?.open; WHEEL.forEach(([id], i) => $('w-' + id).classList.toggle('on', spin?.pick === i)); $('w-name').textContent = spin?.pick >= 0 ? $('w-' + WHEEL[spin.pick][0]).dataset.label : '取消'; }
+function drawWheel() { $('wheel').hidden = !spin?.open; WHEEL.forEach((w, i) => w && $('w-' + w[0]).classList.toggle('on', spin?.pick === i)); $('w-name').textContent = spin?.pick >= 0 ? $('w-' + WHEEL[spin.pick][0]).dataset.label : '取消'; }
 function closeWheel() { clearTimeout(spin?.timer); spin = null; drawWheel(); }
 {
   const b = $('wheelbtn'), swap = () => { if (running) hold(tool === 'gun' ? 'baton' : 'gun'); };
   b.addEventListener('contextmenu', e => e.preventDefault());
   b.addEventListener('pointerdown', e => { if (e.button || spin || !running) return; e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} const [x, y] = screenAt(e); spin = {id: e.pointerId, x, y, at: e.timeStamp, pick: -1, open: false}; spin.timer = setTimeout(() => { if (spin) { spin.open = true; drawWheel(); } }, 180); });
-  b.addEventListener('pointermove', e => { if (spin?.id !== e.pointerId) return; const [x, y] = screenAt(e), dx = x - spin.x, dy = y - spin.y; spin.pick = Math.hypot(dx, dy) > 22 ? Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 1 : 3 : dy > 0 ? 2 : 0 : -1; if (spin.pick >= 0) spin.open = true; drawWheel(); });
-  b.addEventListener('pointerup', e => { if (spin?.id !== e.pointerId) return; const {pick} = spin, quick = e.timeStamp - spin.at < 350; closeWheel(); if (!running) return; if (pick < 0 && quick) swap(); else if (pick >= 0) WHEEL[pick][1](); });
+  b.addEventListener('pointermove', e => { if (spin?.id !== e.pointerId) return; const [x, y] = screenAt(e), dx = x - spin.x, dy = y - spin.y; spin.pick = Math.hypot(dx, dy) > 22 ? Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 1 : 3 : dy > 0 ? 2 : 0 : -1; if (spin.pick >= 0) spin.open = true; if (!WHEEL[spin.pick]) spin.pick = -1; if (Math.hypot(dx, dy) > 22) spin.slid = true; drawWheel(); });
+  b.addEventListener('pointerup', e => { if (spin?.id !== e.pointerId) return; const {pick, slid} = spin, quick = !slid && e.timeStamp - spin.at < 500; closeWheel(); if (!running) return; if (pick < 0 && quick) swap(); else if (pick >= 0) WHEEL[pick][1](); });
   b.addEventListener('pointercancel', closeWheel); b.addEventListener('click', e => { if (e.detail === 0) swap(); });
 }
 
@@ -1972,7 +1987,7 @@ overnight();
 const tap = (id, f) => { const b = $(id); b.style.touchAction = 'none'; b.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); f(); }); b.addEventListener('click', e => { if (e.detail === 0) f(); }); }; // detail 0 是用鍵盤按的
 parkBike();
 { const c = $('cast'), up = () => pull = false; c.addEventListener('pointerdown', e => { e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch {} if (!fishing) return; pull = true; hook(); }); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('contextmenu', e => e.preventDefault()); let was = false; c.addEventListener('pointerdown', () => was = !!fishing, true); c.addEventListener('click', e => { if (e.detail === 0) { hook(); } else if (!was && !fishing) startFishing(); }); $('quit').onclick = () => stopFishing('收竿'); }
-tap('fire', shoot); tap('jump', () => riding ? ride(false) : jump()); tap('aim', () => running && aim(false));
+tap('fire', shoot); tap('jump', jump); tap('ride', () => ride(!riding)); tap('aim', () => running && aim(!aiming));
 tap('ticket', () => enforce('ticket')); tap('tow', () => enforce('tow'));
 $('snd').onclick = () => { sound = !sound; $('snd').setAttribute('aria-pressed', sound); };
 $('go').onclick = () => { sideways(); $('intro').hidden = true; running = true; if (audio) return; try { audio ??= new AudioContext(); audio.resume(); } catch { audio = null; } };

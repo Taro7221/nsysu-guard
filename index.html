@@ -32,11 +32,11 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display
 button{-webkit-tap-highlight-color:transparent}[data-now] svg{display:block;width:100%;height:100%;overflow:visible;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .act,#cast{position:relative;width:68px;height:68px;padding:8px;border-radius:50%;touch-action:none;-webkit-touch-callout:none}.act:active,#cast:active{transform:translateY(4px);box-shadow:none!important}
 [data-label]:not([data-label=""])::after{content:attr(data-label);position:absolute;left:50%;bottom:-3px;transform:translateX(-50%);white-space:nowrap;padding:1px 7px;border-radius:9px;background:var(--deep);color:var(--ink);font-size:12px;line-height:16px;font-weight:900}
-@media(pointer:fine){#acts [data-key]::before{content:attr(data-key);position:absolute;left:-2px;top:-2px;min-width:20px;border-radius:7px;background:var(--ink);color:var(--deep);font-size:12px;line-height:20px;font-weight:900;text-align:center}}
-#ticket,#fire{width:84px;height:84px}#ticket{background:var(--vest);box-shadow:0 5px 0 #93a516}#tow{width:76px;height:76px;background:#ffb037;box-shadow:0 5px 0 #b87413}#fire{background:var(--hot);box-shadow:0 5px 0 #a82f17}#aim{background:var(--ink);box-shadow:0 5px 0 #b9ab93}#wheelbtn{background:#7a3fb0;box-shadow:0 5px 0 #4d2473}#jump{background:#1f5fa8;box-shadow:0 5px 0 #123d70}
+@media(pointer:fine){[data-key]::before{content:attr(data-key);position:absolute;left:-2px;top:-2px;min-width:20px;border-radius:7px;background:var(--ink);color:var(--deep);font-size:12px;line-height:20px;font-weight:900;text-align:center}}
+#ticket,#fire{width:84px;height:84px}#ticket{background:var(--vest);box-shadow:0 5px 0 #93a516}#tow{width:76px;height:76px;background:#ffb037;box-shadow:0 5px 0 #b87413}#fire{background:var(--hot);box-shadow:0 5px 0 #a82f17}#aim{background:var(--ink);box-shadow:0 5px 0 #b9ab93}#wheelbtn{background:#7a3fb0;box-shadow:0 5px 0 #4d2473}#jump,#ride{background:#1f5fa8;box-shadow:0 5px 0 #123d70}
 #sea{align-items:flex-end}#cast{width:76px;height:76px;background:#a8dcf5;box-shadow:0 5px 0 #6fa9c6}#cast.big{width:116px;height:116px;padding:12px}#cast.big::after{font-size:15px;line-height:20px}#cast.now{background:var(--hot);box-shadow:0 5px 0 #a82f17}#quit{background:var(--ink);box-shadow:0 5px 0 #b9ab93}
-body.tiny .act{width:56px;height:56px;padding:7px}body.tiny #ticket,body.tiny #fire{width:72px;height:72px}body.tiny #tow,body.tiny #cast:not(.big){width:64px;height:64px}
-#wheel{position:fixed;right:100px;bottom:44px;width:210px;height:210px;border-radius:50%;background:#3b1f2be6;border:3px solid #fff6e699;z-index:2;pointer-events:none}#wheel b{position:absolute;width:66px;height:66px;padding:5px 9px 13px;border-radius:50%}#wheel b.on{background:var(--vest)}#wheel .off svg{opacity:.4}#w-ride{left:69px;top:4px}#w-gun{right:4px;top:69px}#w-aim{left:69px;bottom:4px}#w-baton{left:4px;top:69px}#w-name{position:absolute;inset:0;display:grid;place-items:center;font-weight:900;font-size:16px}
+#ride{position:fixed;left:50px;bottom:174px}body.low #ride{bottom:158px}body.tiny #ride{bottom:136px}body #ride.by{bottom:auto}body.tiny .act{width:56px;height:56px;padding:7px}body.tiny #ticket,body.tiny #fire{width:72px;height:72px}body.tiny #tow,body.tiny #cast:not(.big){width:64px;height:64px}
+#wheel{position:fixed;right:100px;bottom:44px;width:210px;height:210px;border-radius:50%;background:#3b1f2be6;border:3px solid #fff6e699;z-index:2;pointer-events:none}#wheel b{position:absolute;width:66px;height:66px;padding:5px 9px 13px;border-radius:50%}#wheel b.on{background:var(--vest)}#wheel .off svg{opacity:.4}#w-ride{left:69px;top:4px}#w-gun{right:4px;top:69px}#w-baton{left:4px;top:69px}#w-name{position:absolute;inset:0;display:grid;place-items:center;font-weight:900;font-size:16px}
 #hud button[data-icon]{width:44px;height:44px;padding:10px}.key{display:inline-block;width:34px;height:34px;padding:4px;margin:0 3px;border-radius:50%;background:#7a3fb0;vertical-align:middle}
 #fight{position:fixed;left:22px;bottom:46px;width:min(210px,44%);background:var(--deep);border-radius:14px;padding:10px 14px 14px;font-size:14px}#fight i{display:block;height:14px;border-radius:8px;background:#fff6e633;overflow:hidden;margin-bottom:6px}#fight b{display:block;height:100%;width:0;background:var(--vest)}#tense{background:#4fc0cf}#tense.hot{background:var(--hot)}
 #cross{position:fixed;left:50%;top:50%;width:34px;height:34px;margin:-17px;border:3px solid #fff6e6;border-radius:50%;pointer-events:none}
@@ -68,9 +68,10 @@ body.tiny #stick{width:112px;height:112px;bottom:12px}body.tiny #knob{left:28px;
 <div id="msg" role="status"></div>
 <div id="stick" aria-hidden="true"><div id="knob"></div></div>
 <div id="cross" hidden></div>
+<button id="ride" class="act" data-key="F"></button>
 <div id="fight" hidden><span>距離</span><i><b id="got"></b></i><span>線的張力</span><i><b id="tense"></b></i></div>
-<div id="wheel" hidden aria-hidden="true"><b id="w-ride" data-label="騎車"></b><b id="w-gun" data-label="漆彈槍" data-icon="gun"></b><b id="w-aim" data-label="瞄準" data-icon="aim"></b><b id="w-baton" data-label="指揮棒" data-icon="baton"></b><span id="w-name">取消</span></div>
-<div id="acts"><div id="sea" hidden><button id="quit" class="act" data-icon="quit" data-label="收竿" aria-label="收竿" hidden></button><button id="cast" data-key="G"></button></div><div id="law" hidden><button id="tow" class="act" data-icon="tow" data-label="拖吊" data-key="R" aria-label="拖吊"></button><button id="ticket" class="act" data-icon="ticket" data-label="開單" data-key="E" aria-label="開單"></button></div><div id="gun" hidden><button id="aim" class="act" data-icon="unaim" data-label="不瞄準" data-key="Q" aria-label="不瞄準" hidden></button><button id="fire" class="act" data-icon="fire" data-label="發射" aria-label="發射漆彈"></button></div><div id="side"><button id="wheelbtn" class="act" data-label="" aria-label="換工具，按住滑動可以騎車、瞄準"></button><button id="jump" class="act"></button></div></div>
+<div id="wheel" hidden aria-hidden="true"><b id="w-ride" data-label="騎車"></b><b id="w-gun" data-label="漆彈槍" data-icon="gun"></b><b id="w-baton" data-label="指揮棒" data-icon="baton"></b><span id="w-name">取消</span></div>
+<div id="acts"><div id="sea" hidden><button id="quit" class="act" data-icon="quit" data-label="收竿" aria-label="收竿" hidden></button><button id="cast" data-key="G"></button></div><div id="law" hidden><button id="tow" class="act" data-icon="tow" data-label="拖吊" data-key="R" aria-label="拖吊"></button><button id="ticket" class="act" data-icon="ticket" data-label="開單" data-key="E" aria-label="開單"></button></div><div id="gun" hidden><button id="aim" class="act" data-key="Q"></button><button id="fire" class="act" data-icon="fire" data-label="發射" aria-label="發射漆彈"></button></div><div id="side"><button id="wheelbtn" class="act" data-label="" aria-label="換工具，按住滑動可以選騎車、指揮棒、漆彈槍"></button><button id="jump" class="act" data-icon="jump" data-label="跳" data-key="空白" aria-label="跳"></button></div></div>
 
 <div class="sheet" id="intro"><div>
   <h1>花果山大學模擬器</h1>
@@ -80,10 +81,10 @@ body.tiny #stick{width:112px;height:112px;bottom:12px}body.tiny #knob{left:28px;
     <li><b>抓違停</b>走到車子旁邊，看停的位置和車證。違規就選<i class="key" data-icon="ticket"></i><b>開單 $100</b> 或<i class="key" data-icon="tow"></i><b>拖吊</b>（汽車 $1,000、機車 $300），一台只能選一種。</li>
     <li><b>機車</b>要停在格子裡，還要貼車證。<b>來賓</b>機車停車場不用貼。</li>
     <li><b>汽車</b>校內只有掛停車證的教職員能停，學生和訪客只能停<b>海堤</b>或<b>國研（來賓）</b>。紅線、人行道、沒畫格子的地方一律違規。</li>
-    <li><b>趕猴子</b>吃飯時間（8–9、11–13、17–18:30）多半在翠亨道、翠嶺道和電資大樓，文學院和藝術大樓靠近柴山，平常就比較多，晚上會爬武嶺和翠亨宿舍外牆。輪盤往下滑是<i class="key" data-icon="aim"></i><b>瞄準</b>，可以打高處，小心地上的大便。</li>
-    <li><b><i class="key" data-icon="baton"></i>動作輪盤</b>點一下紫色按鈕，會在指揮棒和<i class="key" data-icon="gun"></i>漆彈槍之間切換。按住再滑動可以選：上騎車、下瞄準、左指揮棒、右漆彈槍。拿指揮棒才能開單和拖吊，拿漆彈槍才能發射。</li>
+    <li><b>趕猴子</b>吃飯時間（8–9、11–13、17–18:30）多半在翠亨道、翠嶺道和電資大樓，文學院和藝術大樓靠近柴山，平常就比較多，晚上會爬武嶺和翠亨宿舍外牆。拿出漆彈槍，發射旁邊會出現<i class="key" data-icon="aim"></i><b>瞄準</b>，可以打高處，小心地上的大便。</li>
+    <li><b><i class="key" data-icon="baton"></i>動作輪盤</b>點一下紫色按鈕，會在指揮棒和<i class="key" data-icon="gun"></i>漆彈槍之間切換。按住再滑動可以選：上騎車、左指揮棒、右漆彈槍。拿指揮棒才能開單和拖吊，拿漆彈槍才能發射。</li>
     <li><b>山道猴子</b>晚上會有人進學校跑山。沒戴安全帽、改裝排氣管、沒有後照鏡、嚴重超速、闖紅燈的，可以用漆彈擊落。打到<b>好學生</b>，漆彈槍停用 1 分鐘，同一天再犯就加倍（2、4、8 分鐘…）。</li>
-    <li><b>巡邏機車</b>按住紫色按鈕往上滑是<i class="key" data-icon="ride"></i>騎車，離太遠會變成<i class="key" data-icon="call"></i>叫機車，再滑一次就上車。騎車時按<i class="key" data-icon="off"></i>下車。樓梯騎不上去。</li>
+    <li><b>巡邏機車</b>走近機車，機車旁邊會出現<i class="key" data-icon="ride"></i>騎車。離太遠時，左邊搖桿上方是<i class="key" data-icon="call"></i>叫機車，按了車會到身邊。騎車時同一個位置是<i class="key" data-icon="off"></i>下車。樓梯騎不上去。</li>
     <li><b>校狗和鴿子</b>在中庭、圖資、行政大樓和兩條長廊活動。靠近校狗站一下，牠會跟你走一段。</li>
     <li><b>釣魚</b>到海堤邊按<i class="key" data-icon="cast"></i>。浮標沉下去就拉竿，再按住捲線，線太緊就放開。</li>
     <li><b>電腦按鍵</b>WASD 走路，空白鍵跳，1 指揮棒，2 漆彈槍，按住滑鼠拖曳轉視角，點左鍵發射，Q 瞄準，E 開單，R 拖吊，F 騎車，G 釣魚（空白鍵捲線），M 地圖，H 教學。</li>
@@ -137,6 +138,6 @@ body.tiny #stick{width:112px;height:112px;bottom:12px}body.tiny #knob{left:28px;
 <!-- 角色選擇：結束 -->
   
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
-<script type="module" src="game.js?v=2"></script>
+<script type="module" src="game.js?v=3"></script>
 </body>
 </html>
