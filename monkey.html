@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>花果山猴子模擬器</title>
+<meta name="description" content="花果山猴子模擬器：當一隻小猴子，在校園裡偷搶食物、爬樹、活下去的網頁小遊戲。學生自製，非學校官方作品。">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;900&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#fff6e6;--deep:#3b1f2b;--hot:#ff5a36;--vest:#d8f03c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#f29a6b;color:var(--ink);font:500 16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;-webkit-user-select:none;user-select:none}
+button,select,input{font:inherit}
+button{border:0;color:inherit;cursor:pointer;min-height:44px;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--vest);outline-offset:2px}
+[hidden]{display:none!important}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#hud{position:fixed;top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:flex-start;pointer-events:none}
+#hud>*{pointer-events:auto}
+#goal{background:var(--deep);border-radius:14px;padding:6px 12px;line-height:1.3;white-space:nowrap}
+#sum{width:100%;border-collapse:collapse;margin-bottom:12px}#sum td{padding:7px 0;border-bottom:1px solid #3b1f2b33}#sum td+td{text-align:right;font-weight:900}#sum .sum td{border:0;font-weight:900;font-size:24px;padding-top:12px}#sum .sum td+td{color:#c9361a}#past:empty{display:none}
+#goal b{font-weight:900;font-size:20px;color:var(--vest)}
+#snd,#help{background:var(--deep);border-radius:14px;padding:0 10px;flex:none}#help{margin-left:auto}#map{position:absolute;right:0;top:52px;width:124px;height:124px;padding:0;border-radius:18px;overflow:hidden;border:3px solid var(--deep);background:var(--deep)}#mini{display:block;width:100%;height:100%}#snd[aria-pressed=false]{text-decoration:line-through;opacity:.75}#plan{display:block;width:100%;border-radius:12px;margin-bottom:10px;cursor:pointer}#atlas>div{padding:14px}#atlas h2{margin-bottom:8px}#atlas .row{margin:0}#atlas select{flex:2;color:var(--deep);background:#fff;border:2px solid var(--deep);border-radius:10px;min-height:44px;padding:0 8px;color-scheme:light}#atlas small{margin-top:8px}#atlas small a{color:inherit}
+#place{position:fixed;top:112px;left:10px;right:142px;text-align:center;font-weight:900;font-size:24px;text-shadow:0 2px 8px #3b1f2bcc;pointer-events:none}
+#msg{position:fixed;top:196px;left:50%;transform:translateX(-50%);width:max-content;max-width:88%;background:var(--ink);color:var(--deep);border-radius:12px;padding:8px 16px;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
+#msg.on{opacity:1}
+#stick{position:fixed;left:22px;bottom:34px;width:124px;height:124px;border-radius:50%;background:#3b1f2b66;border:3px solid #fff6e699;touch-action:none}
+#knob{position:absolute;left:34px;top:34px;width:50px;height:50px;border-radius:50%;background:var(--ink)}
+#acts{position:fixed;right:20px;bottom:34px;display:flex;flex-direction:column;align-items:flex-end;gap:14px}
+#fire{width:92px;height:92px;border-radius:50%;background:var(--hot);font-weight:900;font-size:20px;box-shadow:0 5px 0 #a82f17}
+#ride{position:fixed;left:22px;bottom:172px;min-width:92px;border-radius:16px;padding:10px 16px;background:#1f5fa8;color:#fff;font-weight:900;font-size:18px;box-shadow:0 5px 0 #123d70}#ride:active{transform:translateY(4px);box-shadow:none}
+#law,#gun,#sea{display:flex;gap:12px;align-items:flex-end}#sea{flex-direction:column}
+#cast{border-radius:16px;padding:12px 18px;background:#1c7f8c;color:#fff;font-weight:900;font-size:20px;box-shadow:0 5px 0 #0e4f58;touch-action:none;-webkit-touch-callout:none}#cast.big{width:116px;height:116px;padding:0 10px;border-radius:50%;font-size:22px;line-height:1.2}#cast.now{background:var(--hot);box-shadow:0 5px 0 #a82f17}#cast:active{transform:translateY(4px);box-shadow:none}#quit{border-radius:14px;padding:0 16px;background:var(--deep);font-weight:900}
+#fight{position:fixed;left:22px;bottom:46px;width:min(210px,44%);background:var(--deep);border-radius:14px;padding:10px 14px 14px;font-size:14px}#fight i{display:block;height:14px;border-radius:8px;background:#fff6e633;overflow:hidden;margin-bottom:6px}#fight b{display:block;height:100%;width:0;background:var(--vest)}#tense{background:#4fc0cf}#tense.hot{background:var(--hot)}
+#law button{border-radius:16px;padding:12px 18px;background:var(--vest);color:var(--deep);font-weight:900;font-size:20px;box-shadow:0 5px 0 #93a516}
+#aim{width:68px;height:68px;border-radius:50%;background:var(--deep);font-weight:900}#aim[aria-pressed=true]{background:var(--ink);color:var(--deep)}
+#cross{position:fixed;left:50%;top:50%;width:34px;height:34px;margin:-17px;border:3px solid #fff6e6;border-radius:50%;pointer-events:none}
+#cross::after{content:"";position:absolute;left:11px;top:11px;width:6px;height:6px;border-radius:50%;background:var(--hot)}
+#fire:active,#law button:active{transform:translateY(4px);box-shadow:none}
+.sheet{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:#3b1f2b99;overflow:auto}
+.sheet>div{width:min(440px,100%);background:var(--ink);color:var(--deep);border-radius:22px;padding:22px}
+.sheet h1,.sheet h2{margin:0 0 10px;font-weight:900;line-height:1.1;font-size:32px}
+.sheet h2{font-size:24px}
+.sheet p{margin:0 0 12px}
+.passes{display:flex;justify-content:center;gap:28px;margin-bottom:10px}figure{margin:0;text-align:center;font-size:13px}figure canvas{display:block;height:84px;margin:0 auto 4px}
+.sheet .go{width:100%;background:var(--hot);color:#fff;border-radius:14px;font-weight:900;font-size:20px;padding:12px}
+.sheet small{display:block;margin-top:12px;font-size:13px;opacity:.8}
+.row{display:flex;gap:10px;margin-bottom:12px}.row button{flex:1;border-radius:12px;background:var(--deep);color:var(--ink)}
+#info{min-height:3em}
+.how{margin:0 0 14px;padding:0;list-style:none}.how li{padding:8px 0;border-top:1px solid #3b1f2b33;line-height:1.45}.how li:first-child{border:0;padding-top:0}.how b:first-child{display:block;color:#b8331a}#intro{place-items:start center}#intro .go{position:sticky;bottom:-6px;box-shadow:0 0 0 12px var(--ink)}body.turned{position:fixed;left:0;top:0;transform-origin:0 0}
+body.low #map{width:108px;height:108px}body.low #place{left:160px;right:200px;top:14px}body.low #msg{top:56px}body.low #stick{bottom:20px}body.low #ride{bottom:156px;padding:6px 14px}body.low #acts{flex-direction:row;align-items:flex-end;bottom:20px}body.low #fight{bottom:24px}
+body.low .sheet{padding:10px}body.low .sheet>div{width:min(680px,100%);padding:16px 20px}body.low .how{columns:2;column-gap:24px}body.low .how li{break-inside:avoid}body.low #intro>div{position:relative}body.low .passes{position:absolute;right:20px;top:12px;margin:0;gap:16px}body.low .passes canvas{height:44px;margin-bottom:0}body.low #intro h1{font-size:28px;margin:12px 0 26px}body.low #atlas>div{width:min(560px,100%)}body.low #atlas>div{display:flex;flex-direction:column}body.low #atlas h2{display:none}body.low #atlas .row{order:-1;position:sticky;top:-10px;z-index:1;background:var(--ink);padding:4px 0 8px}
+body.tiny #stick{width:112px;height:112px;bottom:12px}body.tiny #knob{left:28px;top:28px}body.tiny #ride{bottom:134px;min-height:38px;padding:3px 14px;font-size:16px;box-shadow:0 3px 0 #123d70}body.tiny #acts{bottom:14px}body.tiny #goal{font-size:15px;padding:4px 12px;line-height:1.25}body.tiny #goal b{font-size:18px}
+#tools{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:flex;gap:6px;background:var(--deep);padding:6px;border-radius:18px}#tools button{width:78px;height:66px;padding:4px 0;border-radius:13px;background:none;font-weight:900;font-size:13px;line-height:1.2;position:relative}#tools svg{display:block;width:46px;height:30px;margin:0 auto 2px}#tools button[aria-pressed=true]{background:var(--ink);color:var(--deep)}#tools .off{opacity:.55}#tools i{position:absolute;left:7px;top:3px;font-style:normal;font-size:12px;opacity:.7}@media(pointer:coarse){#tools i{display:none}}
+#jump{width:68px;height:68px;border-radius:50%;background:#1f5fa8;color:#fff;font-weight:900;font-size:18px;box-shadow:0 5px 0 #123d70}#jump:active{transform:translateY(4px);box-shadow:none}
+body.low #tools{left:166px;bottom:16px;transform:none;padding:4px;gap:4px}body.low #tools button{width:62px;height:56px;font-size:12px}body.low #tools svg{width:38px;height:25px}body.tiny #tools{left:142px;bottom:10px}body.tiny #tools button{width:54px;height:50px}body.tiny #acts{gap:8px;right:12px}body.tiny #gun{gap:8px}body.tiny #fire{width:76px;height:76px;font-size:18px}body.tiny #aim,body.tiny #jump{width:56px;height:56px;font-size:15px}
+#goal{min-width:150px}#goal i{display:block;height:12px;border-radius:7px;background:#fff6e633;overflow:hidden;margin:2px 0 4px}#goal #bar{display:block;height:100%;width:70%;background:var(--vest)}#goal #bar.hot{background:var(--hot)}
+#near{display:flex;gap:12px;align-items:flex-end}#near button{border-radius:16px;padding:12px 18px;background:var(--vest);color:var(--deep);font-weight:900;font-size:20px;box-shadow:0 5px 0 #93a516;touch-action:none}#near #grab{background:var(--hot);color:#fff;box-shadow:0 5px 0 #a82f17}#near button:active{transform:translateY(4px);box-shadow:none}
+#near button,#jump{-webkit-tap-highlight-color:transparent}#updown{display:flex;flex-direction:column;gap:4px}#near #updown button{width:64px;height:50px;padding:8px 10px;border-radius:0;background:none;box-shadow:none;filter:drop-shadow(0 3px 0 #93a516)}#updown button::before{content:"";display:block;width:100%;height:100%;background:var(--vest);clip-path:polygon(50% 0,100% 100%,0 100%)}#updown #down::before{clip-path:polygon(0 0,100% 0,50% 100%)}#near #updown button:active{filter:none}#updown .off{opacity:.4}
+#hint{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:40%;background:var(--deep);border-radius:12px;padding:6px 14px;text-align:center;pointer-events:none}#hint:empty{display:none}
+#back{color:var(--ink);background:var(--deep);border-radius:14px;padding:0 10px;min-height:44px;display:flex;align-items:center;text-decoration:none;flex:none}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="3D 校園"></canvas>
+<div id="hud">
+  <div id="goal"><span id="power">體力 <b id="hp">70</b></span><i><b id="bar"></b></i>吃了 <b id="ate">0</b> 份<br><span id="clock"></span></div>
+  <button id="help">教學</button><button id="snd" aria-pressed="true">聲音</button><a id="back" href="index.html">換角色</a>
+  <button id="map" aria-label="小地圖，點一下打開校園地圖"><canvas id="mini"></canvas></button>
+</div>
+<div id="place"></div>
+<div id="msg" role="status"></div>
+<div id="stick" aria-hidden="true"><div id="knob"></div></div>
+<div id="hint" role="status"></div>
+<div id="acts"><div id="near"><button id="sneak" hidden>偷</button><button id="grab" hidden>搶</button><button id="eat" hidden>拆開</button><button id="climb" hidden>爬樹</button><div id="updown" hidden><button id="up" aria-label="往上爬"></button><button id="down" aria-label="往下爬"></button></div></div><button id="jump">跳</button></div>
+
+<div class="sheet" id="intro"><div>
+  <h1>猴子模擬器</h1>
+  <ul class="how">
+    <li><b>目標</b>你是剛下山的小猴子，活越多天越好。體力會慢慢掉，半天沒吃就會歸零昏倒。</li>
+    <li><b>走路</b>左下搖桿走路，滑動畫面轉方向。右上小地圖點開能看全校，再點哪裡就到哪裡。</li>
+    <li><b>找食物</b>靠近拿東西的學生，按鈕就會出現。塑膠袋看得到裡面，環保袋和後背包要拆開才知道，不一定是食物。</li>
+    <li><b>搶</b>一定拿得到，但學生會尖叫、逃走，或追著踢你。</li>
+    <li><b>偷</b>從旁邊或背後才能偷，背後最不容易被發現。後背包只能用搶的。</li>
+    <li><b>吃</b>先拆開，再吃，在哪裡都可以。麵包和漢堡補最多，咖啡沒有用。</li>
+    <li><b>爬</b>靠近樹、大樓外牆或車會出現按鈕。每按一下<b>▲</b>或<b>▼</b>往上、往下爬一段，不按就停在原地；推住搖桿可以連續爬，在牆上還能左右移動。按<b>跳</b>就跳開。</li>
+    <li><b>一天</b>早上 6 點到凌晨 2 點，時間到會睡著，隔天體力重置到 70。</li>
+    <li><b>電腦按鍵</b>WASD 走路，空白鍵跳，E 搶，R 偷，F 往上爬，C 往下爬，G 拆開和吃，拖曳滑鼠轉視角，M 地圖，H 教學。</li>
+  </ul>
+  <button class="go" id="go" disabled>載入中…</button>
+  <small>學生自製，非學校官方作品。地圖資料 © OpenStreetMap contributors，地形取自 Copernicus DEM（© DLR e.V. 2010–2014、© Airbus Defence and Space GmbH 2014–2018，由歐盟與 ESA 提供），樓高與紅線為示意。</small>
+</div></div>
+
+<div class="sheet" id="end" hidden><div>
+  <h2 id="title"></h2><p id="story"></p><table id="sum"></table><p id="past"></p><button class="go" id="again"></button>
+</div></div>
+
+<div class="sheet" id="atlas" hidden><div>
+  <h2>校園地圖</h2><canvas id="plan" aria-label="校園地圖，點一下就能過去"></canvas>
+  <div class="row"><select id="dest" aria-label="目的地"></select><button id="fly">前往</button><button id="shut">關閉</button></div>
+  <small>點地圖也能直接過去，地圖資料 <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></small>
+</div></div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module" src="monkey.js"></script>
+</body>
+</html>
