@@ -122,8 +122,18 @@ body.low #tools{left:166px;bottom:16px;transform:none;padding:4px;gap:4px}body.l
   <p id="role-msg" role="status"></p>
 </div></div>
 <script>
-document.getElementById('role-guard').onclick = () => { document.getElementById('role').hidden = true; };
-document.getElementById('role-monkey').onclick = () => { document.getElementById('role-msg').textContent = '猴子功能正在開發中，敬請期待！'; };
+{
+  const role = document.getElementById('role'), phone = matchMedia('(pointer: coarse)').matches;
+  // 手機直拿時，一打開就先把畫面轉成橫的（和 game.js 的 resize 做法相同，遊戲載入後由它接手）
+  if (phone && innerHeight > innerWidth) {
+    document.body.classList.add('turned');
+    Object.assign(document.body.style, {width: innerHeight + 'px', height: innerWidth + 'px', transform: `translateX(${innerWidth}px) rotate(90deg)`});
+  }
+  // 瀏覽器規定要玩家點過畫面才能鎖定方向，所以在按下角色時進全螢幕並鎖成橫向
+  const lock = () => { if (phone && !document.fullscreenElement) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); };
+  document.getElementById('role-guard').onclick = () => { lock(); role.hidden = true; };
+  document.getElementById('role-monkey').onclick = () => { lock(); document.getElementById('role-msg').textContent = '猴子功能正在開發中，敬請期待！'; };
+}
 </script>
 <!-- 角色選擇：結束 -->
   
