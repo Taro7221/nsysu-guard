@@ -5,6 +5,12 @@
 <title>花果山大學模擬器</title>
 <meta name="description" content="花果山大學校安模擬器：在校園裡巡邏、抓違停、趕猴子、釣魚的網頁小遊戲。學生自製，非學校官方作品。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#3b1f2b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="花果山大學">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;900&display=swap">
 <style>
 :root{color-scheme:dark;--ink:#fff6e6;--deep:#3b1f2b;--hot:#ff5a36;--vest:#d8f03c}
@@ -144,5 +150,6 @@ body.tiny #stick{width:112px;height:112px;bottom:12px}body.tiny #knob{left:28px;
   
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module" src="game.js?v=4"></script>
+<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(console.warn));</script>
 </body>
 </html>

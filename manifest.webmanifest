@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "花果山大學模擬器",
+  "short_name": "花果山大學",
+  "description": "在校園裡當校安或當猴子的網頁小遊戲。學生自製，非學校官方作品。",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#3b1f2b",
+  "theme_color": "#3b1f2b",
+  "categories": ["games"],
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
